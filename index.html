@@ -1,31 +1,41 @@
-
 <!DOCTYPE html>
 <html lang="en">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Everglade | Control Center</title>
+    <meta name="description" content="Private workspace for Everglade Web Studio.">
+
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Montserrat:wght@500;600;700;800&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="style.css">
 </head>
 
 <body>
 
+    <div class="bg-glow bg-glow-one" aria-hidden="true"></div>
+    <div class="bg-glow bg-glow-two" aria-hidden="true"></div>
+    <div class="bg-grid" aria-hidden="true"></div>
+
     <div class="dashboard">
 
-       <header class="topbar">
-    <img
-    src="../Images/everglade-logo.png"
-    alt="Everglade Web Studio Logo"
-    class="header-logo"
->
+        <header class="topbar">
+            <a href="#home" class="brand" aria-label="Everglade Web Studio Control Center home">
+                <img
+                    src="https://juk3p.github.io/evergladewebstudio.io/logo.png"
+                    alt="Everglade Web Studio Logo"
+                    class="header-logo"
+                >
+            </a>
 
-    <span class="status">
-        <span class="status-dot"></span>
-        PRIVATE WORKSPACE
-    </span>
-</header>
+            <span class="status">
+                <span class="status-dot" aria-hidden="true"></span>
+                PRIVATE WORKSPACE
+            </span>
+        </header>
 
-        <main>
+        <main id="home">
 
             <section class="welcome">
                 <p class="eyebrow">YOUR HQ</p>
@@ -34,13 +44,18 @@
                     Everything you need to manage Everglade Web Studio,
                     all in one place.
                 </p>
+
+                <div class="welcome-meta">
+                    <span class="meta-chip" id="greeting">Welcome back</span>
+                    <span class="meta-chip meta-chip-muted" id="today-date"></span>
+                </div>
             </section>
 
-            <section class="tools-section">
+            <section class="tools-section" aria-labelledby="tools-title">
 
                 <div class="section-heading">
                     <div>
-                        <h2>Your Tools</h2>
+                        <h2 id="tools-title">Your Tools</h2>
                         <p>Quick access to your business applications.</p>
                     </div>
                     <span class="tool-count">04 TOOLS</span>
@@ -48,55 +63,69 @@
 
                 <div class="tools-grid">
 
-                   <a href="https://juk3p.github.io/Invoice-Generator/" class="tool-card" id="invoice-link">
-                        <div class="tool-icon">01</div>
+                    <a href="https://juk3p.github.io/Invoice-Generator/" class="tool-card" id="invoice-link">
+                        <div class="tool-top">
+                            <div class="tool-icon">01</div>
+                            <span class="open-arrow" aria-hidden="true">↗</span>
+                        </div>
                         <div class="tool-info">
                             <h3>Invoice Generator</h3>
                             <p>Create, edit, and manage client invoices.</p>
                         </div>
-                        <span class="open-arrow">↗</span>
+                        <span class="tool-action">Open tool <span aria-hidden="true">→</span></span>
                     </a>
 
-                   <a href="../project-tracker/index.html" class="tool-card" id="tracker-link">
-                        <div class="tool-icon">02</div>
+                    <a href="https://juk3p.github.io/project-tracker/index.html" class="tool-card" id="tracker-link">
+                        <div class="tool-top">
+                            <div class="tool-icon">02</div>
+                            <span class="open-arrow" aria-hidden="true">↗</span>
+                        </div>
                         <div class="tool-info">
                             <h3>Project Tracker</h3>
                             <p>Keep track of projects, deadlines, and progress.</p>
                         </div>
-                        <span class="open-arrow">↗</span>
+                        <span class="tool-action">Open tool <span aria-hidden="true">→</span></span>
                     </a>
 
                     <a href="https://juk3p.github.io/onboarding-questionairre/" class="tool-card" id="onboarding-link">
-                        <div class="tool-icon">03</div>
+                        <div class="tool-top">
+                            <div class="tool-icon">03</div>
+                            <span class="open-arrow" aria-hidden="true">↗</span>
+                        </div>
                         <div class="tool-info">
                             <h3>Client Onboarding</h3>
                             <p>Access your client questionnaire.</p>
                         </div>
-                        <span class="open-arrow">↗</span>
+                        <span class="tool-action">Open tool <span aria-hidden="true">→</span></span>
                     </a>
+
                     <a href="https://juk3p.github.io/evergladewebstudio.io/" target="_blank" rel="noopener noreferrer" class="tool-card" id="website-link">
-                        <div class="tool-icon">04</div>
+                        <div class="tool-top">
+                            <div class="tool-icon">04</div>
+                            <span class="open-arrow" aria-hidden="true">↗</span>
+                        </div>
                         <div class="tool-info">
                             <h3>Everglade Website</h3>
                             <p>View your live business website.</p>
                         </div>
-                        <span class="open-arrow">↗</span>
+                        <span class="tool-action">Open site <span aria-hidden="true">→</span></span>
                     </a>
+
                 </div>
 
             </section>
 
             <section class="footer-note">
-                <span class="footer-line"></span>
+                <span class="footer-line" aria-hidden="true"></span>
                 <p>EVERGLADE WEB STUDIO - YOUR BUSINESS, OUR CODE.</p>
-                <span class="footer-line"></span>
+                <span class="footer-line" aria-hidden="true"></span>
             </section>
 
         </main>
 
         <footer>
             <p>EVERGLADE WEB STUDIO <span>© 2026</span></p>
-            <p>CONTROL CENTER v1.0</p>
+            <p>CONTROL CENTER v2.0</p>
         </footer>
 
     </div>
