@@ -1,0 +1,31 @@
+name: pf-live-sync
+on:
+  push:
+    paths:
+      - '.github/workflows/pf-live.yml'
+      - '.github/workflows/pf-live.patch'
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  patch:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - name: Apply patch
+        run: git apply --verbose .github/workflows/pf-live.patch
+      - name: Commit and push
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add revenue-tracker.js revenue-tracker.html
+          if git diff --cached --quiet; then echo "No changes"; exit 0; fi
+          git commit -m "Update Revenue Tracker goals live on all devices" -m "🤖 Generated with Freebuff" -m "Co-Authored-By: Freebuff <noreply@freebuff.com>"
+          for i in 1 2 3 4 5; do
+            if git push origin HEAD:main; then exit 0; fi
+            git pull --rebase origin main || true
+            sleep 3
+          done
+          exit 1
