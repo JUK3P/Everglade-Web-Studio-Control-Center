@@ -39,6 +39,11 @@ const amountInput = $("goal-amount");
 const errorEl = $("form-error");
 const listErrorEl = $("list-error");
 const addBtn = formEl ? formEl.querySelector('button[type="submit"]') : null;
+const deleteModal = $("delete-modal");
+const deleteModalTitleEl = $("delete-modal-title");
+const deleteModalTextEl = $("delete-modal-text");
+const deleteCancelBtn = $("delete-cancel");
+const deleteConfirmBtn = $("delete-confirm");
 
 let goals = [];
 let editingId = null;
@@ -46,6 +51,9 @@ let currentUid = null;
 let saving = false;
 let liveListenerStop = null;
 let queuedCloudGoals = null;
+let pendingDeleteId = null;
+let pendingDeleteResolve = null;
+let pendingDeleteReturnFocus = null;
 
 /* ---------- small helpers ---------- */
 
@@ -406,6 +414,7 @@ function applyIncomingGoals(cloudGoals) {
     const draft = captureEditDraft();
     goals = cloudGoals;
     if (editingId && !goals.some((goal) => goal.id === editingId)) editingId = null;
+    syncDeleteModal();
     render();
     restoreEditDraft(draft);
 }
@@ -435,6 +444,50 @@ function attachGoalsListener(fb, ref, uid) {
             showError(listErrorEl, message);
         }
     );
+}
+
+/* ---------- delete confirmation popup ---------- */
+
+function deleteMessage(goal) {
+    return formatMoney(goal.amount) + " will be removed from your goals on every device. This cannot be undone.";
+}
+
+function closeDeleteModal(confirmed) {
+    const resolve = pendingDeleteResolve;
+    pendingDeleteResolve = null;
+    pendingDeleteId = null;
+    if (deleteModal && deleteModal.open) deleteModal.close();
+    const target = pendingDeleteReturnFocus;
+    pendingDeleteReturnFocus = null;
+    if (target && document.contains(target) && typeof target.focus === "function") target.focus();
+    if (resolve) resolve(!!confirmed);
+}
+
+function openDeleteModal(goal, trigger) {
+    if (!deleteModal || typeof deleteModal.showModal !== "function") {
+        return Promise.resolve(window.confirm('Delete "' + goal.name + '"?'));
+    }
+    if (pendingDeleteResolve) closeDeleteModal(false);
+    pendingDeleteId = goal.id;
+    pendingDeleteReturnFocus = trigger || document.activeElement;
+    if (deleteModalTitleEl) deleteModalTitleEl.textContent = 'Delete "' + goal.name + '"?';
+    if (deleteModalTextEl) deleteModalTextEl.textContent = deleteMessage(goal);
+    if (deleteCancelBtn) deleteCancelBtn.disabled = false;
+    if (deleteConfirmBtn) deleteConfirmBtn.disabled = false;
+    deleteModal.showModal();
+    if (deleteCancelBtn) deleteCancelBtn.focus();
+    return new Promise((resolve) => { pendingDeleteResolve = resolve; });
+}
+
+function syncDeleteModal() {
+    if (!pendingDeleteId) return;
+    const goal = goals.find((item) => item.id === pendingDeleteId);
+    if (!goal) {
+        closeDeleteModal(false);
+        return;
+    }
+    if (deleteModalTitleEl) deleteModalTitleEl.textContent = 'Delete "' + goal.name + '"?';
+    if (deleteModalTextEl) deleteModalTextEl.textContent = deleteMessage(goal);
 }
 
 /* ---------- actions ---------- */
@@ -537,12 +590,14 @@ async function saveEdit(id, form) {
     endSave();
 }
 
-async function deleteGoal(id) {
+async function deleteGoal(id, trigger) {
     if (saving) return;
     const goal = goals.find((item) => item.id === id);
     if (!goal) return;
 
-    if (!window.confirm('Delete "' + goal.name + '"?')) return;
+    const confirmed = await openDeleteModal(goal, trigger);
+    if (!confirmed || saving) return;
+    if (!goals.some((item) => item.id === id)) return;
 
     const next = goals.filter((item) => item.id !== id);
     saving = true;
@@ -566,6 +621,7 @@ async function deleteGoal(id) {
 
 async function enterApp(user) {
     stopGoalsListener();
+    closeDeleteModal(false);
     currentUid = user.uid;
     goals = [];
     editingId = null;
@@ -599,6 +655,7 @@ async function enterApp(user) {
     } catch (err) {
         console.error("Revenue Tracker load failed:", err);
         stopGoalsListener();
+        closeDeleteModal(false);
         currentUid = null;
         let message = "Could not load your goals right now. Check your internet connection and try again.";
         if (err && err.code === "permission-denied") {
@@ -678,6 +735,7 @@ if (signOutBtn) {
     signOutBtn.addEventListener("click", async () => {
         setStatus("");
         stopGoalsListener();
+        closeDeleteModal(false);
         currentUid = null;
         goals = [];
         editingId = null;
@@ -707,7 +765,7 @@ if (listEl) {
         const action = button.getAttribute("data-action");
 
         if (action === "edit") startEdit(id);
-        else if (action === "delete") deleteGoal(id);
+        else if (action === "delete") deleteGoal(id, button);
         else if (action === "cancel") cancelEdit();
     });
 
@@ -733,6 +791,21 @@ if (listEl) {
     });
 }
 
+if (deleteModal) {
+    deleteModal.addEventListener("cancel", (event) => {
+        event.preventDefault();
+        closeDeleteModal(false);
+    });
+    deleteModal.addEventListener("close", () => {
+        if (pendingDeleteResolve) closeDeleteModal(false);
+    });
+    deleteModal.addEventListener("click", (event) => {
+        if (event.target === deleteModal) closeDeleteModal(false);
+    });
+}
+if (deleteCancelBtn) deleteCancelBtn.addEventListener("click", () => closeDeleteModal(false));
+if (deleteConfirmBtn) deleteConfirmBtn.addEventListener("click", () => closeDeleteModal(true));
+
 /* ---------- start: restore signed-in user ---------- */
 
 (async () => {
@@ -743,6 +816,7 @@ if (listEl) {
                 if (user.uid !== currentUid) enterApp(user);
             } else {
                 stopGoalsListener();
+                closeDeleteModal(false);
                 currentUid = null;
                 goals = [];
                 editingId = null;
