@@ -82,6 +82,15 @@
         }
     }
 
+    function writeSavedSubmissions(items) {
+        try {
+            localStorage.setItem(ONBOARDING_KEY, JSON.stringify(items));
+            return true;
+        } catch (error) {
+            return false;
+        }
+    }
+
     function formatSavedWhen(value) {
         var date = value ? new Date(value) : null;
         if (!date || isNaN(date.getTime())) return '';
@@ -103,26 +112,140 @@
         return 'https://juk3p.github.io/project-tracker/index.html?' + params.toString();
     }
 
+    var pendingDeleteIndex = -1;
+    var dialogReturnFocus = null;
+
+    function openDeleteDialog(index, label) {
+        var overlay = document.getElementById('delete-dialog');
+        if (!overlay) return;
+
+        pendingDeleteIndex = index;
+        dialogReturnFocus = document.activeElement;
+
+        var nameEl = document.getElementById('delete-dialog-name');
+        if (nameEl) nameEl.textContent = label || 'this questionnaire';
+
+        var errorEl = document.getElementById('delete-dialog-error');
+        if (errorEl) errorEl.hidden = true;
+
+        overlay.hidden = false;
+        document.body.classList.add('confirm-open');
+
+        var cancelBtn = document.getElementById('delete-cancel');
+        if (cancelBtn) cancelBtn.focus();
+    }
+
+    function closeDeleteDialog(restoreFocus) {
+        var overlay = document.getElementById('delete-dialog');
+        if (!overlay || overlay.hidden) return;
+
+        overlay.hidden = true;
+        document.body.classList.remove('confirm-open');
+        pendingDeleteIndex = -1;
+
+        if (restoreFocus && dialogReturnFocus && document.body.contains(dialogReturnFocus)) {
+            dialogReturnFocus.focus();
+        }
+        dialogReturnFocus = null;
+    }
+
+    function confirmDeleteSubmission() {
+        var list = readSavedSubmissions();
+        var index = pendingDeleteIndex;
+
+        if (index < 0 || index >= list.length) {
+            closeDeleteDialog(true);
+            return;
+        }
+
+        list.splice(index, 1);
+        if (!writeSavedSubmissions(list)) {
+            var errorEl = document.getElementById('delete-dialog-error');
+            if (errorEl) errorEl.hidden = false;
+            return;
+        }
+
+        closeDeleteDialog(false);
+        renderOnboardingInbox();
+
+        var title = document.getElementById('inbox-title');
+        if (title) title.focus({ preventScroll: true });
+    }
+
+    function setupDeleteDialog() {
+        var overlay = document.getElementById('delete-dialog');
+        if (!overlay) return;
+
+        var cancelBtn = document.getElementById('delete-cancel');
+        var confirmBtn = document.getElementById('delete-confirm-btn');
+
+        if (cancelBtn) {
+            cancelBtn.addEventListener('click', function () {
+                closeDeleteDialog(true);
+            });
+        }
+
+        if (confirmBtn) {
+            confirmBtn.addEventListener('click', confirmDeleteSubmission);
+        }
+
+        overlay.addEventListener('click', function (event) {
+            if (event.target === overlay) closeDeleteDialog(true);
+        });
+
+        overlay.addEventListener('keydown', function (event) {
+            if (overlay.hidden) return;
+
+            if (event.key === 'Escape') {
+                event.preventDefault();
+                closeDeleteDialog(true);
+                return;
+            }
+
+            if (event.key !== 'Tab') return;
+
+            var focusable = Array.prototype.slice.call(
+                overlay.querySelectorAll('button:not([disabled]), [href], [tabindex]:not([tabindex="-1"])')
+            );
+            if (!focusable.length) return;
+
+            var first = focusable[0];
+            var last = focusable[focusable.length - 1];
+
+            if (event.shiftKey && document.activeElement === first) {
+                event.preventDefault();
+                last.focus();
+            } else if (!event.shiftKey && document.activeElement === last) {
+                event.preventDefault();
+                first.focus();
+            }
+        });
+    }
+
     function renderOnboardingInbox() {
         var list = document.getElementById('onboarding-inbox');
         if (!list) return;
 
-        var items = readSavedSubmissions().filter(function (item) {
+        var entries = readSavedSubmissions().map(function (item, index) {
+            return { item: item, index: index };
+        }).filter(function (entry) {
+            var item = entry.item;
             return item && (item.name || item.email || item.business);
         });
 
         var countEl = document.getElementById('inbox-count');
-        if (countEl) countEl.textContent = items.length + ' SAVED';
+        if (countEl) countEl.textContent = entries.length + ' SAVED';
 
         list.textContent = '';
 
-        if (!items.length) {
+        if (!entries.length) {
             list.appendChild(makeNode('p', 'inbox-empty',
                 'No questionnaires saved on this device yet. New submissions reach you by email from Formspree.'));
             return;
         }
 
-        items.slice(0, 10).forEach(function (item) {
+        entries.slice(0, 10).forEach(function (entry) {
+            var item = entry.item;
             var card = makeNode('article', 'inbox-card');
 
             var head = makeNode('div', 'inbox-card-head');
@@ -165,6 +288,14 @@
             card.appendChild(details);
 
             var actions = makeNode('div', 'inbox-actions');
+            var deleteBtn = makeNode('button', 'inbox-delete-btn', 'Delete');
+            deleteBtn.type = 'button';
+            deleteBtn.setAttribute('aria-label', 'Delete questionnaire for ' + who);
+            deleteBtn.addEventListener('click', function () {
+                openDeleteDialog(entry.index, who);
+            });
+            actions.appendChild(deleteBtn);
+
             var link = makeNode('a', 'inbox-project-link', 'Create Project →');
             link.href = projectLinkFor(item);
             actions.appendChild(link);
@@ -177,5 +308,6 @@
     setCardOrder();
     updateGreeting();
     addCardSpotlight();
+    setupDeleteDialog();
     renderOnboardingInbox();
 })();

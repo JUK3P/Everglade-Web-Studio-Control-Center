@@ -14,7 +14,7 @@
     <link rel="icon" type="image/png" href="https://juk3p.github.io/evergladewebstudio.io/favicon.png">
     <link rel="apple-touch-icon" href="https://juk3p.github.io/evergladewebstudio.io/apple-touch-icon.png">
 
-    <link rel="stylesheet" href="style.css">
+    <link rel="stylesheet" href="style.css?v=2">
 </head>
 
 <body>
@@ -136,7 +136,7 @@
 
                 <div class="section-heading">
                     <div>
-                        <h2 id="inbox-title">Onboarding Inbox</h2>
+                        <h2 id="inbox-title" tabindex="-1">Onboarding Inbox</h2>
                         <p>Questionnaires saved on this device. New submissions also reach you by email from Formspree.</p>
                     </div>
                     <span class="tool-count" id="inbox-count">0 SAVED</span>
@@ -163,7 +163,26 @@
 
     </div>
 
-    <script src="script.js"></script>
+    <div class="confirm-overlay" id="delete-dialog" hidden>
+        <div class="confirm-dialog" role="dialog" aria-modal="true" aria-labelledby="delete-dialog-title" aria-describedby="delete-dialog-text" tabindex="-1">
+            <span class="confirm-icon" aria-hidden="true">!</span>
+            <p class="confirm-kicker">Delete questionnaire</p>
+            <h2 id="delete-dialog-title">Delete this questionnaire?</h2>
+            <p class="confirm-text" id="delete-dialog-text">
+                This removes the saved answers for <strong id="delete-dialog-name">this questionnaire</strong> from this device.
+                You cannot undo this. Emails from Formspree are not changed.
+            </p>
+            <p class="confirm-error" id="delete-dialog-error" role="alert" hidden>
+                Could not delete this questionnaire. Check that your browser allows local storage, then try again.
+            </p>
+            <div class="confirm-actions">
+                <button type="button" class="confirm-btn confirm-cancel" id="delete-cancel">Cancel</button>
+                <button type="button" class="confirm-btn confirm-delete" id="delete-confirm-btn">Delete</button>
+            </div>
+        </div>
+    </div>
+
+    <script src="script.js?v=2"></script>
 
 </body>
 </html>
