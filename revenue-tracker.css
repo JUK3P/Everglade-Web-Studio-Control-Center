@@ -312,9 +312,9 @@
 
 .goal-card {
     display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 18px;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 16px;
     padding: 20px 22px;
     background: linear-gradient(160deg, rgba(19, 29, 23, 0.92), rgba(10, 16, 12, 0.96));
     border: 1px solid var(--border);
@@ -326,6 +326,13 @@
 .goal-card:hover {
     border-color: var(--border-strong);
     box-shadow: 0 18px 40px -26px rgba(0, 0, 0, 0.9), 0 0 32px -20px rgba(16, 185, 129, 0.5);
+}
+
+.goal-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 18px;
 }
 
 .goal-main {
@@ -370,8 +377,8 @@
     transition: border-color 0.25s ease, background 0.25s ease, color 0.25s ease;
 }
 
-.goal-btn:hover,
-.goal-btn:focus-visible {
+.goal-btn:not(:disabled):hover,
+.goal-btn:not(:disabled):focus-visible {
     border-color: var(--border-strong);
     background: rgba(16, 185, 129, 0.14);
     color: var(--white);
@@ -379,8 +386,8 @@
 }
 
 .goal-btn:disabled {
-    opacity: 0.6;
-    cursor: wait;
+    opacity: 0.4;
+    cursor: not-allowed;
 }
 
 .goal-btn-danger {
@@ -389,11 +396,85 @@
     background: rgba(248, 113, 113, 0.06);
 }
 
-.goal-btn-danger:hover,
-.goal-btn-danger:focus-visible {
+.goal-btn-danger:not(:disabled):hover,
+.goal-btn-danger:not(:disabled):focus-visible {
     border-color: rgba(248, 113, 113, 0.6);
     background: rgba(248, 113, 113, 0.14);
     color: #FEE2E2;
+}
+
+.goal-btn-ghost {
+    color: var(--gray);
+    border-color: var(--border);
+    background: rgba(255, 255, 255, 0.02);
+}
+
+.goal-btn-ghost:not(:disabled):hover,
+.goal-btn-ghost:not(:disabled):focus-visible {
+    border-color: var(--border-strong);
+    background: rgba(16, 185, 129, 0.1);
+    color: var(--white);
+}
+
+/* GOAL PROGRESS */
+
+.goal-progress {
+    display: grid;
+    gap: 9px;
+}
+
+.goal-progress-head {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 12px;
+}
+
+.goal-saved {
+    color: var(--gray);
+    font-size: 12px;
+    font-weight: 500;
+    line-height: 1.4;
+}
+
+.goal-percent {
+    color: var(--green-light);
+    font-family: var(--font-display);
+    font-size: 12px;
+    font-weight: 700;
+    letter-spacing: 0.2px;
+    white-space: nowrap;
+}
+
+.goal-percent.is-complete {
+    color: #A7F3D0;
+}
+
+.goal-bar {
+    height: 9px;
+    border-radius: 100px;
+    background: rgba(255, 255, 255, 0.07);
+    border: 1px solid rgba(52, 211, 153, 0.12);
+    overflow: hidden;
+}
+
+.goal-bar-fill {
+    height: 100%;
+    border-radius: 100px;
+    background: linear-gradient(90deg, var(--green), var(--green-light));
+    box-shadow: 0 0 14px rgba(16, 185, 129, 0.45);
+    transition: width 0.5s cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+
+.goal-bar-fill.is-complete {
+    background: linear-gradient(90deg, var(--green-light), #A7F3D0);
+}
+
+.goal-money-actions {
+    display: flex;
+    gap: 8px;
+    margin-top: 3px;
+    flex-wrap: wrap;
 }
 
 .goal-card.is-editing {
@@ -476,6 +557,24 @@
     color: #FCA5A5;
 }
 
+.rt-modal-icon-money {
+    border-color: rgba(52, 211, 153, 0.35);
+    background: rgba(16, 185, 129, 0.1);
+    color: var(--green-light);
+}
+
+.rt-money-form {
+    margin-top: 18px;
+}
+
+.rt-money-error {
+    margin-top: 10px;
+}
+
+.rt-money-form .rt-modal-actions {
+    margin-top: 20px;
+}
+
 .rt-modal-card h2 {
     font-family: var(--font-display);
     font-size: 23px;
@@ -531,6 +630,11 @@
     to { opacity: 1; transform: translateY(0) scale(1); }
 }
 
+.rt-money-submit {
+    padding: 12px 18px;
+    font-size: 12.5px;
+}
+
 /* MOBILE */
 
 @media (max-width: 700px) {
@@ -582,10 +686,14 @@
     }
 
     .goal-card {
+        gap: 14px;
+        padding: 18px;
+    }
+
+    .goal-top {
         flex-direction: column;
         align-items: stretch;
         gap: 14px;
-        padding: 18px;
     }
 
     .goal-actions {
@@ -594,6 +702,11 @@
 
     .goal-actions .goal-btn {
         flex: 1;
+    }
+
+    .goal-money-actions .goal-btn {
+        flex: 1;
+        padding: 11px 10px;
     }
 
     .goal-edit-form {

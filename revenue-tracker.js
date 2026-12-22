@@ -44,6 +44,17 @@ const deleteModalTitleEl = $("delete-modal-title");
 const deleteModalTextEl = $("delete-modal-text");
 const deleteCancelBtn = $("delete-cancel");
 const deleteConfirmBtn = $("delete-confirm");
+const moneyModal = $("money-modal");
+const moneyForm = $("money-form");
+const moneyEyebrowEl = $("money-modal-eyebrow");
+const moneyTitleEl = $("money-modal-title");
+const moneyTextEl = $("money-modal-text");
+const moneyInput = $("money-amount");
+const moneyErrorEl = $("money-error");
+const moneyCancelBtn = $("money-cancel");
+const moneySubmitBtn = $("money-submit");
+const moneyAddIcon = $("money-icon-add");
+const moneyTakeIcon = $("money-icon-take");
 
 let goals = [];
 let editingId = null;
@@ -54,6 +65,9 @@ let queuedCloudGoals = null;
 let pendingDeleteId = null;
 let pendingDeleteResolve = null;
 let pendingDeleteReturnFocus = null;
+let moneyMode = "add";
+let moneyGoalId = null;
+let moneyReturnFocus = null;
 
 /* ---------- small helpers ---------- */
 
@@ -95,6 +109,12 @@ function validate(name, amount) {
     return { name: cleanName.slice(0, 60), amount: cleanAmount };
 }
 
+function normalizeSaved(value) {
+    const n = Number(value);
+    if (!isFinite(n) || n < 0) return 0;
+    return Math.round(n * 100) / 100;
+}
+
 function normalizeGoals(raw) {
     if (!Array.isArray(raw)) return [];
     return raw
@@ -102,7 +122,8 @@ function normalizeGoals(raw) {
         .map((item) => ({
             id: String(item.id || makeId()),
             name: String(item.name || "").slice(0, 60),
-            amount: Number(item.amount)
+            amount: Number(item.amount),
+            saved: normalizeSaved(item.saved)
         }))
         .filter((item) => item.name && isFinite(item.amount) && item.amount > 0 && item.amount <= MAX_AMOUNT);
 }
@@ -110,7 +131,7 @@ function normalizeGoals(raw) {
 function sameGoals(a, b) {
     if (a.length !== b.length) return false;
     for (let i = 0; i < a.length; i++) {
-        if (a[i].id !== b[i].id || a[i].name !== b[i].name || a[i].amount !== b[i].amount) return false;
+        if (a[i].id !== b[i].id || a[i].name !== b[i].name || a[i].amount !== b[i].amount || a[i].saved !== b[i].saved) return false;
     }
     return true;
 }
@@ -226,10 +247,18 @@ function render() {
     renderSummary();
 }
 
+function progressPercent(goal) {
+    if (!goal.amount || goal.amount <= 0) return 0;
+    return (goal.saved / goal.amount) * 100;
+}
+
 function buildViewItem(goal) {
     const li = document.createElement("li");
     li.className = "goal-card";
     li.setAttribute("data-id", goal.id);
+
+    const top = document.createElement("div");
+    top.className = "goal-top";
 
     const main = document.createElement("div");
     main.className = "goal-main";
@@ -265,8 +294,75 @@ function buildViewItem(goal) {
     actions.appendChild(editBtn);
     actions.appendChild(deleteBtn);
 
-    li.appendChild(main);
-    li.appendChild(actions);
+    top.appendChild(main);
+    top.appendChild(actions);
+
+    const pct = progressPercent(goal);
+    const complete = goal.saved >= goal.amount;
+    const clamped = Math.max(0, Math.min(100, pct));
+
+    const progress = document.createElement("div");
+    progress.className = "goal-progress";
+
+    const head = document.createElement("div");
+    head.className = "goal-progress-head";
+
+    const savedText = document.createElement("span");
+    savedText.className = "goal-saved";
+    savedText.textContent = formatMoney(goal.saved) + " of " + formatMoney(goal.amount) + " saved";
+
+    const percentText = document.createElement("span");
+    percentText.className = "goal-percent" + (complete ? " is-complete" : "");
+    if (complete) percentText.textContent = "Goal reached";
+    else if (goal.saved > 0 && pct < 1) percentText.textContent = "<1%";
+    else percentText.textContent = Math.floor(pct) + "%";
+
+    head.appendChild(savedText);
+    head.appendChild(percentText);
+
+    const bar = document.createElement("div");
+    bar.className = "goal-bar";
+    bar.setAttribute("role", "progressbar");
+    bar.setAttribute("aria-valuemin", "0");
+    bar.setAttribute("aria-valuemax", "100");
+    bar.setAttribute("aria-valuenow", String(complete ? 100 : Math.floor(clamped)));
+    bar.setAttribute("aria-label", goal.name + " progress");
+
+    const fill = document.createElement("div");
+    fill.className = "goal-bar-fill" + (complete ? " is-complete" : "");
+    fill.style.width = clamped + "%";
+    bar.appendChild(fill);
+
+    const moneyActions = document.createElement("div");
+    moneyActions.className = "goal-money-actions";
+
+    const addMoneyBtn = document.createElement("button");
+    addMoneyBtn.type = "button";
+    addMoneyBtn.className = "goal-btn";
+    addMoneyBtn.setAttribute("data-action", "add-money");
+    addMoneyBtn.textContent = "+ Add money";
+    addMoneyBtn.setAttribute("aria-label", "Add money to " + goal.name);
+
+    const takeMoneyBtn = document.createElement("button");
+    takeMoneyBtn.type = "button";
+    takeMoneyBtn.className = "goal-btn goal-btn-ghost";
+    takeMoneyBtn.setAttribute("data-action", "take-money");
+    takeMoneyBtn.textContent = "− Take money";
+    takeMoneyBtn.setAttribute("aria-label", "Take money from " + goal.name);
+    if (goal.saved <= 0) {
+        takeMoneyBtn.disabled = true;
+        takeMoneyBtn.title = "No money saved on this goal yet";
+    }
+
+    moneyActions.appendChild(addMoneyBtn);
+    moneyActions.appendChild(takeMoneyBtn);
+
+    progress.appendChild(head);
+    progress.appendChild(bar);
+    progress.appendChild(moneyActions);
+
+    li.appendChild(top);
+    li.appendChild(progress);
 
     return li;
 }
@@ -415,6 +511,7 @@ function applyIncomingGoals(cloudGoals) {
     goals = cloudGoals;
     if (editingId && !goals.some((goal) => goal.id === editingId)) editingId = null;
     syncDeleteModal();
+    syncMoneyModal();
     render();
     restoreEditDraft(draft);
 }
@@ -467,6 +564,7 @@ function openDeleteModal(goal, trigger) {
     if (!deleteModal || typeof deleteModal.showModal !== "function") {
         return Promise.resolve(window.confirm('Delete "' + goal.name + '"?'));
     }
+    if (moneyModal && moneyModal.open) return Promise.resolve(false);
     if (pendingDeleteResolve) closeDeleteModal(false);
     pendingDeleteId = goal.id;
     pendingDeleteReturnFocus = trigger || document.activeElement;
@@ -490,6 +588,79 @@ function syncDeleteModal() {
     if (deleteModalTextEl) deleteModalTextEl.textContent = deleteMessage(goal);
 }
 
+/* ---------- add / take money popup ---------- */
+
+function moneyModalTitle(mode, goal) {
+    return (mode === "add" ? 'Add money to "' : 'Take money from "') + goal.name + '"';
+}
+
+function moneyModalText(goal) {
+    return "Saved so far: " + formatMoney(goal.saved) + " of " + formatMoney(goal.amount) + ".";
+}
+
+function focusMoneyButton(id, mode) {
+    if (!id || !listEl) return;
+    const card = Array.from(listEl.querySelectorAll(".goal-card")).find((c) => c.getAttribute("data-id") === id);
+    if (!card) return;
+    let btn = card.querySelector(mode === "take" ? '[data-action="take-money"]' : '[data-action="add-money"]');
+    if (!btn || btn.disabled) btn = card.querySelector('[data-action="add-money"]');
+    if (btn && !btn.disabled) btn.focus();
+}
+
+function setMoneyBusy(busy) {
+    if (moneyInput) moneyInput.disabled = busy;
+    if (moneyCancelBtn) moneyCancelBtn.disabled = busy;
+    if (moneySubmitBtn) {
+        moneySubmitBtn.disabled = busy;
+        moneySubmitBtn.textContent = busy ? "Saving…" : moneyMode === "add" ? "Add money" : "Take money";
+    }
+}
+
+function closeMoneyModal(restoreFocus) {
+    const id = moneyGoalId;
+    const mode = moneyMode;
+    moneyGoalId = null;
+    if (moneyModal && moneyModal.open) moneyModal.close();
+    const target = moneyReturnFocus;
+    moneyReturnFocus = null;
+    if (restoreFocus === false) return;
+    if (target && document.contains(target) && typeof target.focus === "function") target.focus();
+    else focusMoneyButton(id, mode);
+}
+
+function syncMoneyModal() {
+    if (!moneyModal || !moneyModal.open || !moneyGoalId) return;
+    const goal = goals.find((item) => item.id === moneyGoalId);
+    if (!goal) {
+        closeMoneyModal(false);
+        return;
+    }
+    if (moneyTitleEl) moneyTitleEl.textContent = moneyModalTitle(moneyMode, goal);
+    if (moneyTextEl) moneyTextEl.textContent = moneyModalText(goal);
+}
+
+function openMoneyModal(id, mode, trigger) {
+    if (saving || !moneyModal || typeof moneyModal.showModal !== "function") return;
+    if (deleteModal && deleteModal.open) return;
+    const goal = goals.find((item) => item.id === id);
+    if (!goal) return;
+    moneyMode = mode === "take" ? "take" : "add";
+    if (moneyMode === "take" && goal.saved <= 0) return;
+    moneyGoalId = id;
+    moneyReturnFocus = trigger || document.activeElement;
+    const isAdd = moneyMode === "add";
+    if (moneyEyebrowEl) moneyEyebrowEl.textContent = isAdd ? "ADD MONEY" : "TAKE MONEY";
+    if (moneyTitleEl) moneyTitleEl.textContent = moneyModalTitle(moneyMode, goal);
+    if (moneyTextEl) moneyTextEl.textContent = moneyModalText(goal);
+    if (moneyAddIcon) moneyAddIcon.hidden = !isAdd;
+    if (moneyTakeIcon) moneyTakeIcon.hidden = isAdd;
+    if (moneyInput) moneyInput.value = "";
+    showError(moneyErrorEl, "");
+    setMoneyBusy(false);
+    moneyModal.showModal();
+    if (moneyInput) moneyInput.focus();
+}
+
 /* ---------- actions ---------- */
 
 async function addGoal(event) {
@@ -503,7 +674,7 @@ async function addGoal(event) {
         return;
     }
 
-    const next = goals.concat([{ id: makeId(), name: result.name, amount: result.amount }]);
+    const next = goals.concat([{ id: makeId(), name: result.name, amount: result.amount, saved: 0 }]);
     saving = true;
     if (addBtn) {
         addBtn.disabled = true;
@@ -561,7 +732,7 @@ async function saveEdit(id, form) {
     }
 
     const next = goals.map((item) =>
-        item.id === id ? { id: item.id, name: result.name, amount: result.amount } : item
+        item.id === id ? { id: item.id, name: result.name, amount: result.amount, saved: item.saved } : item
     );
     const saveBtn = form.querySelector('button[type="submit"]');
     saving = true;
@@ -588,6 +759,61 @@ async function saveEdit(id, form) {
     }
 
     endSave();
+}
+
+async function applyMoney(event) {
+    event.preventDefault();
+    if (saving || !moneyGoalId) return;
+    const id = moneyGoalId;
+    const mode = moneyMode;
+    const goal = goals.find((item) => item.id === id);
+    if (!goal) {
+        closeMoneyModal(false);
+        return;
+    }
+
+    showError(moneyErrorEl, "");
+    const amount = parseAmount(moneyInput ? moneyInput.value : "");
+    if (amount === null) {
+        showError(moneyErrorEl, "Enter an amount above $0.");
+        if (moneyInput) moneyInput.focus();
+        return;
+    }
+    if (mode === "take" && amount > goal.saved + 0.0001) {
+        showError(moneyErrorEl, goal.saved > 0
+            ? "You only have " + formatMoney(goal.saved) + " saved on this goal."
+            : "Nothing is saved on this goal yet.");
+        if (moneyInput) {
+            moneyInput.focus();
+            moneyInput.select();
+        }
+        return;
+    }
+
+    const rawSaved = mode === "add" ? goal.saved + amount : goal.saved - amount;
+    const newSaved = Math.max(0, Math.round(rawSaved * 100) / 100);
+    const next = goals.map((item) =>
+        item.id === id ? { id: item.id, name: item.name, amount: item.amount, saved: newSaved } : item
+    );
+
+    saving = true;
+    setMoneyBusy(true);
+    try {
+        await saveToCloud(next);
+        goals = next;
+        queuedCloudGoals = null;
+        render();
+    } catch (err) {
+        console.error("Revenue Tracker save failed:", err);
+        endSave();
+        if (moneyModal && moneyModal.open) {
+            setMoneyBusy(false);
+            showError(moneyErrorEl, saveErrorMessage(err));
+        }
+        return;
+    }
+    endSave();
+    closeMoneyModal();
 }
 
 async function deleteGoal(id, trigger) {
@@ -622,6 +848,7 @@ async function deleteGoal(id, trigger) {
 async function enterApp(user) {
     stopGoalsListener();
     closeDeleteModal(false);
+    closeMoneyModal(false);
     currentUid = user.uid;
     goals = [];
     editingId = null;
@@ -656,6 +883,7 @@ async function enterApp(user) {
         console.error("Revenue Tracker load failed:", err);
         stopGoalsListener();
         closeDeleteModal(false);
+        closeMoneyModal(false);
         currentUid = null;
         let message = "Could not load your goals right now. Check your internet connection and try again.";
         if (err && err.code === "permission-denied") {
@@ -736,6 +964,7 @@ if (signOutBtn) {
         setStatus("");
         stopGoalsListener();
         closeDeleteModal(false);
+        closeMoneyModal(false);
         currentUid = null;
         goals = [];
         editingId = null;
@@ -766,6 +995,8 @@ if (listEl) {
 
         if (action === "edit") startEdit(id);
         else if (action === "delete") deleteGoal(id, button);
+        else if (action === "add-money") openMoneyModal(id, "add", button);
+        else if (action === "take-money") openMoneyModal(id, "take", button);
         else if (action === "cancel") cancelEdit();
     });
 
@@ -806,6 +1037,25 @@ if (deleteModal) {
 if (deleteCancelBtn) deleteCancelBtn.addEventListener("click", () => closeDeleteModal(false));
 if (deleteConfirmBtn) deleteConfirmBtn.addEventListener("click", () => closeDeleteModal(true));
 
+if (moneyModal) {
+    moneyModal.addEventListener("cancel", (event) => {
+        event.preventDefault();
+        if (!saving) closeMoneyModal();
+    });
+    moneyModal.addEventListener("close", () => {
+        if (moneyGoalId && !moneyModal.open) {
+            moneyGoalId = null;
+            moneyReturnFocus = null;
+        }
+    });
+    moneyModal.addEventListener("click", (event) => {
+        if (event.target === moneyModal && !saving) closeMoneyModal();
+    });
+}
+if (moneyForm) moneyForm.addEventListener("submit", applyMoney);
+if (moneyInput) moneyInput.addEventListener("input", () => showError(moneyErrorEl, ""));
+if (moneyCancelBtn) moneyCancelBtn.addEventListener("click", () => { if (!saving) closeMoneyModal(); });
+
 /* ---------- start: restore signed-in user ---------- */
 
 (async () => {
@@ -817,6 +1067,7 @@ if (deleteConfirmBtn) deleteConfirmBtn.addEventListener("click", () => closeDele
             } else {
                 stopGoalsListener();
                 closeDeleteModal(false);
+                closeMoneyModal(false);
                 currentUid = null;
                 goals = [];
                 editingId = null;
