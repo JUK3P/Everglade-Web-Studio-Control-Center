@@ -652,8 +652,8 @@ function openMoneyModal(id, mode, trigger) {
     if (moneyEyebrowEl) moneyEyebrowEl.textContent = isAdd ? "ADD MONEY" : "TAKE MONEY";
     if (moneyTitleEl) moneyTitleEl.textContent = moneyModalTitle(moneyMode, goal);
     if (moneyTextEl) moneyTextEl.textContent = moneyModalText(goal);
-    if (moneyAddIcon) moneyAddIcon.hidden = !isAdd;
-    if (moneyTakeIcon) moneyTakeIcon.hidden = isAdd;
+    if (moneyAddIcon) moneyAddIcon.toggleAttribute("hidden", !isAdd);
+    if (moneyTakeIcon) moneyTakeIcon.toggleAttribute("hidden", isAdd);
     if (moneyInput) moneyInput.value = "";
     showError(moneyErrorEl, "");
     setMoneyBusy(false);
