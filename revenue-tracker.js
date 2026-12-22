@@ -33,6 +33,7 @@ const listEl = $("goals-list");
 const emptyEl = $("goals-empty");
 const countEl = $("goal-count");
 const totalEl = $("goal-total");
+const savedTotalEl = $("goal-saved-total");
 const formEl = $("goal-form");
 const nameInput = $("goal-name");
 const amountInput = $("goal-amount");
@@ -44,6 +45,11 @@ const deleteModalTitleEl = $("delete-modal-title");
 const deleteModalTextEl = $("delete-modal-text");
 const deleteCancelBtn = $("delete-cancel");
 const deleteConfirmBtn = $("delete-confirm");
+const warnModal = $("saved-warning-modal");
+const warnTitleEl = $("saved-warning-title");
+const warnTextEl = $("saved-warning-text");
+const warnCancelBtn = $("saved-warning-cancel");
+const warnConfirmBtn = $("saved-warning-confirm");
 const moneyModal = $("money-modal");
 const moneyForm = $("money-form");
 const moneyEyebrowEl = $("money-modal-eyebrow");
@@ -65,6 +71,9 @@ let queuedCloudGoals = null;
 let pendingDeleteId = null;
 let pendingDeleteResolve = null;
 let pendingDeleteReturnFocus = null;
+let warnGoalId = null;
+let warnResolve = null;
+let warnReturnFocus = null;
 let moneyMode = "add";
 let moneyGoalId = null;
 let moneyReturnFocus = null;
@@ -224,16 +233,28 @@ function renderSummary() {
     const count = goals.length;
     if (countEl) countEl.textContent = count === 0 ? "0 goals" : count === 1 ? "1 goal" : count + " goals";
 
-    if (!totalEl) return;
     if (count === 0) {
-        totalEl.textContent = "";
-        totalEl.hidden = true;
+        if (totalEl) {
+            totalEl.textContent = "";
+            totalEl.hidden = true;
+        }
+        if (savedTotalEl) {
+            savedTotalEl.textContent = "";
+            savedTotalEl.hidden = true;
+        }
         return;
     }
 
     const total = goals.reduce((sum, goal) => sum + goal.amount, 0);
-    totalEl.textContent = "Total: " + formatMoney(Math.round(total * 100) / 100);
-    totalEl.hidden = false;
+    const saved = goals.reduce((sum, goal) => sum + goal.saved, 0);
+    if (totalEl) {
+        totalEl.textContent = "Total: " + formatMoney(Math.round(total * 100) / 100);
+        totalEl.hidden = false;
+    }
+    if (savedTotalEl) {
+        savedTotalEl.textContent = "Saved: " + formatMoney(Math.round(saved * 100) / 100);
+        savedTotalEl.hidden = false;
+    }
 }
 
 function render() {
@@ -511,6 +532,7 @@ function applyIncomingGoals(cloudGoals) {
     goals = cloudGoals;
     if (editingId && !goals.some((goal) => goal.id === editingId)) editingId = null;
     syncDeleteModal();
+    syncSavedWarning();
     syncMoneyModal();
     render();
     restoreEditDraft(draft);
@@ -586,6 +608,54 @@ function syncDeleteModal() {
     }
     if (deleteModalTitleEl) deleteModalTitleEl.textContent = 'Delete "' + goal.name + '"?';
     if (deleteModalTextEl) deleteModalTextEl.textContent = deleteMessage(goal);
+}
+
+/* ---------- saved money warning popup ---------- */
+
+function savedWarningTitle(goal) {
+    return '"' + goal.name + '" still has ' + formatMoney(goal.saved) + " saved";
+}
+
+function savedWarningText(goal) {
+    return "If you delete this goal, the " + formatMoney(goal.saved) + " saved on it will be removed too. This cannot be undone.";
+}
+
+function closeSavedWarning(confirmed) {
+    const resolve = warnResolve;
+    warnResolve = null;
+    warnGoalId = null;
+    if (warnModal && warnModal.open) warnModal.close();
+    const target = warnReturnFocus;
+    warnReturnFocus = null;
+    if (target && document.contains(target) && typeof target.focus === "function") target.focus();
+    if (resolve) resolve(!!confirmed);
+}
+
+function openSavedWarning(goal, trigger) {
+    if (!warnModal || typeof warnModal.showModal !== "function") {
+        return Promise.resolve(window.confirm('"' + goal.name + '" still has ' + formatMoney(goal.saved) + " saved. Delete it anyway?"));
+    }
+    if (warnResolve) closeSavedWarning(false);
+    warnGoalId = goal.id;
+    warnReturnFocus = trigger || document.activeElement;
+    if (warnTitleEl) warnTitleEl.textContent = savedWarningTitle(goal);
+    if (warnTextEl) warnTextEl.textContent = savedWarningText(goal);
+    if (warnCancelBtn) warnCancelBtn.disabled = false;
+    if (warnConfirmBtn) warnConfirmBtn.disabled = false;
+    warnModal.showModal();
+    if (warnCancelBtn) warnCancelBtn.focus();
+    return new Promise((resolve) => { warnResolve = resolve; });
+}
+
+function syncSavedWarning() {
+    if (!warnGoalId) return;
+    const goal = goals.find((item) => item.id === warnGoalId);
+    if (!goal || goal.saved <= 0) {
+        closeSavedWarning(false);
+        return;
+    }
+    if (warnTitleEl) warnTitleEl.textContent = savedWarningTitle(goal);
+    if (warnTextEl) warnTextEl.textContent = savedWarningText(goal);
 }
 
 /* ---------- add / take money popup ---------- */
@@ -823,7 +893,14 @@ async function deleteGoal(id, trigger) {
 
     const confirmed = await openDeleteModal(goal, trigger);
     if (!confirmed || saving) return;
-    if (!goals.some((item) => item.id === id)) return;
+    const afterConfirm = goals.find((item) => item.id === id);
+    if (!afterConfirm) return;
+
+    if (afterConfirm.saved > 0) {
+        const warned = await openSavedWarning(afterConfirm, trigger);
+        if (!warned || saving) return;
+        if (!goals.some((item) => item.id === id)) return;
+    }
 
     const next = goals.filter((item) => item.id !== id);
     saving = true;
@@ -848,6 +925,7 @@ async function deleteGoal(id, trigger) {
 async function enterApp(user) {
     stopGoalsListener();
     closeDeleteModal(false);
+    closeSavedWarning(false);
     closeMoneyModal(false);
     currentUid = user.uid;
     goals = [];
@@ -883,6 +961,7 @@ async function enterApp(user) {
         console.error("Revenue Tracker load failed:", err);
         stopGoalsListener();
         closeDeleteModal(false);
+        closeSavedWarning(false);
         closeMoneyModal(false);
         currentUid = null;
         let message = "Could not load your goals right now. Check your internet connection and try again.";
@@ -964,6 +1043,7 @@ if (signOutBtn) {
         setStatus("");
         stopGoalsListener();
         closeDeleteModal(false);
+        closeSavedWarning(false);
         closeMoneyModal(false);
         currentUid = null;
         goals = [];
@@ -1037,6 +1117,21 @@ if (deleteModal) {
 if (deleteCancelBtn) deleteCancelBtn.addEventListener("click", () => closeDeleteModal(false));
 if (deleteConfirmBtn) deleteConfirmBtn.addEventListener("click", () => closeDeleteModal(true));
 
+if (warnModal) {
+    warnModal.addEventListener("cancel", (event) => {
+        event.preventDefault();
+        closeSavedWarning(false);
+    });
+    warnModal.addEventListener("close", () => {
+        if (warnResolve) closeSavedWarning(false);
+    });
+    warnModal.addEventListener("click", (event) => {
+        if (event.target === warnModal) closeSavedWarning(false);
+    });
+}
+if (warnCancelBtn) warnCancelBtn.addEventListener("click", () => closeSavedWarning(false));
+if (warnConfirmBtn) warnConfirmBtn.addEventListener("click", () => closeSavedWarning(true));
+
 if (moneyModal) {
     moneyModal.addEventListener("cancel", (event) => {
         event.preventDefault();
@@ -1067,6 +1162,7 @@ if (moneyCancelBtn) moneyCancelBtn.addEventListener("click", () => { if (!saving
             } else {
                 stopGoalsListener();
                 closeDeleteModal(false);
+                closeSavedWarning(false);
                 closeMoneyModal(false);
                 currentUid = null;
                 goals = [];

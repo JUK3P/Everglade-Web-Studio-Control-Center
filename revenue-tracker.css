@@ -563,6 +563,25 @@
     color: var(--green-light);
 }
 
+.rt-modal-icon-warn {
+    border-color: rgba(251, 191, 36, 0.4);
+    background: rgba(251, 191, 36, 0.1);
+    color: #FCD34D;
+}
+
+.rt-modal-warn .rt-modal-card {
+    border-color: rgba(251, 191, 36, 0.45);
+    box-shadow: 0 34px 80px -30px rgba(0, 0, 0, 0.95), 0 0 46px -26px rgba(251, 191, 36, 0.35);
+}
+
+.rt-modal-warn .eyebrow {
+    color: #FCD34D;
+}
+
+.rt-modal-warn .eyebrow::before {
+    background: linear-gradient(90deg, transparent, #F59E0B);
+}
+
 .rt-money-form {
     margin-top: 18px;
 }
