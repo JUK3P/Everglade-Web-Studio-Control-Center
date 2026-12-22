@@ -1,68 +1,11 @@
-name: pf-warn
+name: pf-probe
 on:
   push:
     branches: [main]
     paths:
-      - '.github/workflows/pf-warn.yml'
-permissions:
-  contents: write
+      - '.github/workflows/pf-probe-trigger.yml'
 jobs:
-  apply:
+  noop:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-        with:
-          ref: main
-      - name: Apply patch and push
-        run: |
-          node - <<'NODE'
-          const fs = require("fs");
-          const zlib = require("zlib");
-          const data = `
-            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
-          `;
-          fs.writeFileSync("/tmp/warn.patch", zlib.gunzipSync(Buffer.from(data, "base64")));
-          NODE
-          git apply --whitespace=nowarn /tmp/warn.patch
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add revenue-tracker.js revenue-tracker.html revenue-tracker.css
-          git commit -m "Show total saved and warn before deleting saved money" -m "🤖 Generated with Freebuff" -m "Co-Authored-By: Freebuff <noreply@freebuff.com>"
-          git pull --rebase origin main
-          git push origin HEAD:main
+      - run: echo hi
