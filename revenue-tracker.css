@@ -1,0 +1,507 @@
+/* REVENUE TRACKER - page styles (uses variables from style.css) */
+
+[hidden] {
+    display: none !important;
+}
+
+.topbar-right {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+}
+
+.back-link {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    color: var(--green-light);
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 1px;
+    text-transform: uppercase;
+    text-decoration: none;
+    padding: 9px 14px;
+    border: 1px solid var(--border);
+    border-radius: 100px;
+    background: rgba(16, 185, 129, 0.06);
+    transition: border-color 0.3s ease, background 0.3s ease, color 0.3s ease;
+}
+
+.back-link:hover,
+.back-link:focus-visible {
+    border-color: var(--border-strong);
+    background: rgba(16, 185, 129, 0.14);
+    color: var(--white);
+    outline: none;
+}
+
+.rt-main {
+    padding-bottom: 20px;
+}
+
+/* LOADING */
+
+.rt-loading {
+    padding: 100px 0 90px;
+    animation: rise 0.7s cubic-bezier(0.2, 0.7, 0.2, 1) both;
+}
+
+.rt-loading-text {
+    color: var(--gray);
+    font-size: 14px;
+    margin-top: 6px;
+}
+
+/* LOGIN */
+
+.rt-login {
+    padding: 50px 0 70px;
+    animation: rise 0.7s cubic-bezier(0.2, 0.7, 0.2, 1) both;
+}
+
+.rt-login-card {
+    max-width: 500px;
+    padding: 34px;
+    background: linear-gradient(160deg, rgba(19, 29, 23, 0.92), rgba(10, 16, 12, 0.96));
+    border: 1px solid var(--border);
+    border-radius: 20px;
+}
+
+.rt-login-card h1 {
+    font-family: var(--font-display);
+    font-size: clamp(34px, 5vw, 46px);
+    font-weight: 800;
+    letter-spacing: -2px;
+    line-height: 1.05;
+    margin-bottom: 12px;
+}
+
+.rt-login-card h1 span {
+    background: linear-gradient(120deg, var(--green-light) 0%, var(--green) 45%, #A7F3D0 100%);
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+}
+
+.rt-lead {
+    color: var(--gray);
+    font-size: 14px;
+    line-height: 1.7;
+    margin-bottom: 24px;
+}
+
+.rt-login-form {
+    display: grid;
+    gap: 16px;
+}
+
+.rt-login-form .btn-primary {
+    width: 100%;
+    margin-top: 4px;
+}
+
+.rt-login-form .btn-primary:disabled,
+.btn-primary:disabled {
+    opacity: 0.65;
+    cursor: wait;
+    transform: none;
+    box-shadow: none;
+}
+
+.text-link {
+    justify-self: center;
+    padding: 4px 6px;
+    border: 0;
+    background: none;
+    color: var(--green-light);
+    font-family: var(--font-body);
+    font-size: 12px;
+    font-weight: 500;
+    text-decoration: underline;
+    text-underline-offset: 3px;
+    cursor: pointer;
+    transition: color 0.25s ease;
+}
+
+.text-link:hover,
+.text-link:focus-visible {
+    color: var(--white);
+    outline: none;
+}
+
+.form-status {
+    min-height: 18px;
+    color: var(--gray);
+    font-size: 12.5px;
+    font-weight: 500;
+    line-height: 1.55;
+}
+
+.form-status.is-error {
+    color: #FCA5A5;
+}
+
+.form-status.is-ok {
+    color: var(--green-light);
+}
+
+.rt-hint {
+    margin-top: 20px;
+    padding-top: 16px;
+    border-top: 1px solid var(--border);
+    color: #6F7C73;
+    font-size: 11.5px;
+    line-height: 1.6;
+}
+
+/* APP */
+
+.rt-welcome {
+    padding-bottom: 42px;
+}
+
+.rt-welcome h1 {
+    letter-spacing: -2.5px;
+}
+
+.sign-out-btn {
+    margin-left: auto;
+    padding: 9px 14px;
+    border: 1px solid var(--border);
+    border-radius: 100px;
+    background: rgba(255, 255, 255, 0.02);
+    color: var(--gray);
+    font-family: var(--font-body);
+    font-size: 11.5px;
+    font-weight: 600;
+    letter-spacing: 0.3px;
+    cursor: pointer;
+    transition: border-color 0.25s ease, color 0.25s ease, background 0.25s ease;
+}
+
+.sign-out-btn:hover,
+.sign-out-btn:focus-visible {
+    border-color: var(--border-strong);
+    background: rgba(16, 185, 129, 0.1);
+    color: var(--white);
+    outline: none;
+}
+
+/* ADD FORM */
+
+.rt-add {
+    padding: 26px;
+    margin-bottom: 30px;
+    background: linear-gradient(160deg, rgba(19, 29, 23, 0.92), rgba(10, 16, 12, 0.96));
+    border: 1px solid var(--border);
+    border-radius: 18px;
+    animation: rise 0.7s 0.08s cubic-bezier(0.2, 0.7, 0.2, 1) both;
+}
+
+.rt-add h2,
+.rt-list-section .section-heading h2 {
+    font-family: var(--font-display);
+    font-size: 20px;
+    font-weight: 700;
+    letter-spacing: -0.2px;
+}
+
+.goal-form {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 210px auto;
+    gap: 14px;
+    align-items: end;
+    margin-top: 18px;
+}
+
+.field {
+    min-width: 0;
+}
+
+.field label {
+    display: block;
+    margin-bottom: 8px;
+    color: var(--gray);
+    font-size: 10.5px;
+    font-weight: 600;
+    letter-spacing: 1.2px;
+    text-transform: uppercase;
+}
+
+.field input {
+    width: 100%;
+    padding: 13px 15px;
+    background: rgba(5, 8, 6, 0.72);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    color: var(--white);
+    font-family: var(--font-body);
+    font-size: 14px;
+    font-weight: 500;
+    transition: border-color 0.25s ease, box-shadow 0.25s ease;
+}
+
+.field input::placeholder {
+    color: #5C6A61;
+}
+
+.field input:focus {
+    outline: none;
+    border-color: var(--green-light);
+    box-shadow: 0 0 0 3px rgba(16, 185, 129, 0.16);
+}
+
+.btn-primary {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    padding: 13px 24px;
+    border: 0;
+    border-radius: 12px;
+    background: linear-gradient(130deg, var(--green-light), var(--green));
+    color: #04130C;
+    font-family: var(--font-body);
+    font-size: 13px;
+    font-weight: 700;
+    letter-spacing: 0.2px;
+    cursor: pointer;
+    white-space: nowrap;
+    transition: transform 0.25s ease, box-shadow 0.25s ease, filter 0.25s ease;
+}
+
+.btn-primary:hover,
+.btn-primary:focus-visible {
+    transform: translateY(-2px);
+    box-shadow: 0 14px 30px -14px rgba(16, 185, 129, 0.8);
+    filter: brightness(1.06);
+    outline: none;
+}
+
+.btn-primary:active {
+    transform: translateY(0);
+}
+
+.btn-small {
+    padding: 11px 18px;
+}
+
+.form-error {
+    margin-top: 12px;
+    color: #FCA5A5;
+    font-size: 12.5px;
+    font-weight: 500;
+    line-height: 1.5;
+}
+
+.list-error {
+    margin: 0 0 12px;
+}
+
+/* LIST */
+
+.rt-list-section {
+    padding-bottom: 60px;
+    animation: rise 0.7s 0.16s cubic-bezier(0.2, 0.7, 0.2, 1) both;
+}
+
+.rt-list {
+    list-style: none;
+    display: grid;
+    gap: 12px;
+}
+
+.goal-card {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 18px;
+    padding: 20px 22px;
+    background: linear-gradient(160deg, rgba(19, 29, 23, 0.92), rgba(10, 16, 12, 0.96));
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    transition: border-color 0.3s ease, box-shadow 0.3s ease;
+    animation: rise 0.4s cubic-bezier(0.2, 0.7, 0.2, 1) both;
+}
+
+.goal-card:hover {
+    border-color: var(--border-strong);
+    box-shadow: 0 18px 40px -26px rgba(0, 0, 0, 0.9), 0 0 32px -20px rgba(16, 185, 129, 0.5);
+}
+
+.goal-main {
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+    min-width: 0;
+}
+
+.goal-name {
+    font-family: var(--font-display);
+    font-size: 17px;
+    font-weight: 700;
+    letter-spacing: -0.1px;
+    overflow-wrap: anywhere;
+}
+
+.goal-amount {
+    font-family: var(--font-display);
+    font-size: 21px;
+    font-weight: 800;
+    color: var(--green-light);
+    white-space: nowrap;
+}
+
+.goal-actions {
+    display: flex;
+    gap: 8px;
+    flex-shrink: 0;
+}
+
+.goal-btn {
+    padding: 10px 16px;
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    background: rgba(16, 185, 129, 0.06);
+    color: var(--green-light);
+    font-family: var(--font-body);
+    font-size: 12px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: border-color 0.25s ease, background 0.25s ease, color 0.25s ease;
+}
+
+.goal-btn:hover,
+.goal-btn:focus-visible {
+    border-color: var(--border-strong);
+    background: rgba(16, 185, 129, 0.14);
+    color: var(--white);
+    outline: none;
+}
+
+.goal-btn:disabled {
+    opacity: 0.6;
+    cursor: wait;
+}
+
+.goal-btn-danger {
+    color: #FCA5A5;
+    border-color: rgba(248, 113, 113, 0.28);
+    background: rgba(248, 113, 113, 0.06);
+}
+
+.goal-btn-danger:hover,
+.goal-btn-danger:focus-visible {
+    border-color: rgba(248, 113, 113, 0.6);
+    background: rgba(248, 113, 113, 0.14);
+    color: #FEE2E2;
+}
+
+.goal-card.is-editing {
+    display: block;
+    border-color: var(--border-strong);
+}
+
+.goal-edit-form {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 190px auto auto;
+    gap: 12px;
+    align-items: end;
+}
+
+.goal-edit-form .btn-cancel {
+    padding: 12px 16px;
+}
+
+.goal-edit-error {
+    grid-column: 1 / -1;
+    margin-top: 0;
+}
+
+.rt-empty {
+    padding: 30px 22px;
+    text-align: center;
+    color: var(--gray);
+    font-size: 13.5px;
+    line-height: 1.6;
+    border: 1px dashed var(--border);
+    border-radius: 16px;
+}
+
+/* MOBILE */
+
+@media (max-width: 700px) {
+
+    .topbar-right {
+        gap: 8px;
+    }
+
+    .topbar-right .status {
+        display: none;
+    }
+
+    .back-link {
+        font-size: 9.5px;
+        letter-spacing: 0.7px;
+        padding: 8px 11px;
+    }
+
+    .rt-login {
+        padding: 34px 0 50px;
+    }
+
+    .rt-login-card {
+        padding: 24px 20px;
+        border-radius: 16px;
+    }
+
+    .rt-welcome {
+        padding-bottom: 32px;
+    }
+
+    .sign-out-btn {
+        margin-left: 0;
+    }
+
+    .rt-add {
+        padding: 20px;
+        border-radius: 16px;
+        margin-bottom: 24px;
+    }
+
+    .goal-form {
+        grid-template-columns: 1fr;
+        gap: 12px;
+    }
+
+    .btn-primary {
+        width: 100%;
+    }
+
+    .goal-card {
+        flex-direction: column;
+        align-items: stretch;
+        gap: 14px;
+        padding: 18px;
+    }
+
+    .goal-actions {
+        width: 100%;
+    }
+
+    .goal-actions .goal-btn {
+        flex: 1;
+    }
+
+    .goal-edit-form {
+        grid-template-columns: 1fr;
+        gap: 12px;
+    }
+
+    .goal-edit-form .btn-cancel {
+        width: 100%;
+    }
+
+    .goal-edit-error {
+        grid-column: auto;
+    }
+}
