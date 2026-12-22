@@ -13,26 +13,62 @@
 .back-link {
     display: inline-flex;
     align-items: center;
-    gap: 7px;
-    color: var(--green-light);
+    gap: 9px;
+    padding: 6px 16px 6px 6px;
+    color: var(--white);
     font-size: 11px;
-    font-weight: 600;
-    letter-spacing: 1px;
+    font-weight: 700;
+    letter-spacing: 1.2px;
     text-transform: uppercase;
     text-decoration: none;
-    padding: 9px 14px;
-    border: 1px solid var(--border);
+    border: 1px solid transparent;
     border-radius: 100px;
-    background: rgba(16, 185, 129, 0.06);
-    transition: border-color 0.3s ease, background 0.3s ease, color 0.3s ease;
+    background:
+        linear-gradient(rgba(13, 20, 16, 0.92), rgba(13, 20, 16, 0.92)) padding-box,
+        linear-gradient(130deg, rgba(52, 211, 153, 0.8), rgba(16, 185, 129, 0.28) 55%, rgba(6, 95, 70, 0.72)) border-box;
+    box-shadow:
+        0 10px 26px -16px rgba(16, 185, 129, 0.9),
+        inset 0 1px 0 rgba(167, 243, 208, 0.08);
+    transition: background 0.3s ease, box-shadow 0.3s ease, color 0.3s ease, transform 0.3s ease;
+}
+
+.back-link span[aria-hidden="true"] {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 24px;
+    height: 24px;
+    border-radius: 50%;
+    color: #04130C;
+    font-size: 13px;
+    font-weight: 700;
+    line-height: 1;
+    background: linear-gradient(130deg, var(--green-light), var(--green));
+    box-shadow: 0 0 12px rgba(16, 185, 129, 0.45);
+    transition: transform 0.3s ease, box-shadow 0.3s ease;
 }
 
 .back-link:hover,
 .back-link:focus-visible {
-    border-color: var(--border-strong);
-    background: rgba(16, 185, 129, 0.14);
-    color: var(--white);
+    color: #ECFDF5;
+    background:
+        linear-gradient(rgba(13, 20, 16, 0.94), rgba(13, 20, 16, 0.94)) padding-box,
+        linear-gradient(130deg, var(--green-light), var(--green) 55%, var(--green-light)) border-box;
+    box-shadow:
+        0 14px 30px -14px rgba(52, 211, 153, 0.95),
+        inset 0 1px 0 rgba(209, 250, 229, 0.16);
+    transform: translateY(-1px);
     outline: none;
+}
+
+.back-link:hover span[aria-hidden="true"],
+.back-link:focus-visible span[aria-hidden="true"] {
+    transform: translateX(-3px);
+    box-shadow: 0 0 18px rgba(52, 211, 153, 0.75);
+}
+
+.back-link:active {
+    transform: translateY(0);
 }
 
 .rt-main {
@@ -667,9 +703,16 @@
     }
 
     .back-link {
+        gap: 8px;
+        padding: 6px 14px 6px 6px;
         font-size: 9.5px;
         letter-spacing: 0.7px;
-        padding: 8px 11px;
+    }
+
+    .back-link span[aria-hidden="true"] {
+        width: 22px;
+        height: 22px;
+        font-size: 12px;
     }
 
     .rt-login {
