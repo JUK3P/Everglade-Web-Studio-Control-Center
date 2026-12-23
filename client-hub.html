@@ -1,0 +1,254 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Everglade | Client Hub</title>
+    <meta name="description" content="Client records for Everglade Web Studio: clients, deals, proposals, invoices, and notes.">
+    <meta name="robots" content="noindex">
+
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Montserrat:wght@500;600;700;800&display=swap" rel="stylesheet">
+
+    <link rel="icon" href="https://juk3p.github.io/evergladewebstudio.io/favicon.ico" sizes="any">
+    <link rel="icon" type="image/png" href="https://juk3p.github.io/evergladewebstudio.io/favicon.png">
+    <link rel="apple-touch-icon" href="https://juk3p.github.io/evergladewebstudio.io/apple-touch-icon.png">
+
+    <link rel="stylesheet" href="style.css">
+    <link rel="stylesheet" href="client-hub.css?v=2">
+</head>
+
+<body>
+
+    <div class="bg-glow bg-glow-one" aria-hidden="true"></div>
+    <div class="bg-glow bg-glow-two" aria-hidden="true"></div>
+    <div class="bg-grid" aria-hidden="true"></div>
+
+    <div class="dashboard ch-dashboard">
+
+        <header class="topbar">
+            <a href="index.html" class="brand" aria-label="Everglade Web Studio Control Center home">
+                <img
+                    src="https://juk3p.github.io/evergladewebstudio.io/logo.png"
+                    alt="Everglade Web Studio Logo"
+                    class="header-logo"
+                >
+            </a>
+
+            <div class="topbar-right">
+                <a href="index.html" class="back-link"><span aria-hidden="true">←</span> Control Center</a>
+                <span class="status">
+                    <span class="status-dot" aria-hidden="true"></span>
+                    PRIVATE WORKSPACE
+                </span>
+            </div>
+        </header>
+
+        <main class="ch-main">
+
+            <section class="welcome ch-welcome">
+                <p class="eyebrow">CLIENT HUB</p>
+                <h1>Client <span>Hub.</span></h1>
+                <p class="subtitle">
+                    Track clients, deals, negotiations, proposals, and invoices in one place.
+                </p>
+
+                <div class="welcome-meta">
+                    <span class="meta-chip" id="chip-clients">0 clients</span>
+                    <span class="meta-chip meta-chip-muted" id="chip-open">$0 in open deals</span>
+                    <span class="meta-chip meta-chip-muted">Saved in this browser</span>
+                </div>
+            </section>
+
+            <div class="ch-layout">
+
+                <nav class="ch-nav" aria-label="Client Hub sections">
+                    <button type="button" class="ch-nav-btn is-active" data-view="overview" aria-current="page"><span>Overview</span></button>
+                    <button type="button" class="ch-nav-btn" data-view="pipeline"><span>Pipeline</span><span class="ch-nav-count" id="nav-count-deals">0</span></button>
+                    <button type="button" class="ch-nav-btn" data-view="clients"><span>Clients</span><span class="ch-nav-count" id="nav-count-clients">0</span></button>
+                    <button type="button" class="ch-nav-btn" data-view="proposals"><span>Proposals</span><span class="ch-nav-count" id="nav-count-proposals">0</span></button>
+                    <button type="button" class="ch-nav-btn" data-view="invoices"><span>Invoices</span><span class="ch-nav-count" id="nav-count-invoices">0</span></button>
+                    <button type="button" class="ch-nav-btn" data-view="notes"><span>Notes</span><span class="ch-nav-count" id="nav-count-notes">0</span></button>
+
+                    <div class="ch-nav-foot">
+                        <button type="button" id="export-btn">Export backup</button>
+                        <label class="ch-import-label" for="import-input">Import backup</label>
+                        <input type="file" id="import-input" accept="application/json,.json" hidden>
+                    </div>
+                </nav>
+
+                <div class="ch-content">
+
+                    <!-- OVERVIEW -->
+                    <section class="ch-view" data-view="overview" aria-labelledby="ov-title">
+                        <div class="ch-view-head">
+                            <div>
+                                <h2 id="ov-title">Overview</h2>
+                                <p>A quick look at your clients, deals, and invoices.</p>
+                            </div>
+                        </div>
+
+                        <div class="ch-stats" id="ov-stats"></div>
+
+                        <div class="ch-panels">
+                            <article class="ch-panel">
+                                <h3>In negotiation <span id="ov-nego-count"></span></h3>
+                                <div class="ch-mini-list" id="ov-negotiations"></div>
+                            </article>
+
+                            <article class="ch-panel">
+                                <h3>Unpaid invoices <span id="ov-unpaid-count"></span></h3>
+                                <div class="ch-mini-list" id="ov-invoices"></div>
+                            </article>
+
+                            <article class="ch-panel ch-panel-wide">
+                                <h3>Recent activity</h3>
+                                <div class="ch-mini-list" id="ov-activity"></div>
+                            </article>
+                        </div>
+                    </section>
+
+                    <!-- PIPELINE -->
+                    <section class="ch-view" data-view="pipeline" aria-labelledby="pipeline-title" hidden>
+                        <div class="ch-view-head">
+                            <div>
+                                <h2 id="pipeline-title">Pipeline</h2>
+                                <p>Follow every deal from lead to closed. Drag a card or use its menu to change the stage.</p>
+                            </div>
+                            <button type="button" class="ch-btn ch-btn-primary" data-action="add" data-type="deal">+ New deal</button>
+                        </div>
+
+                        <div class="ch-board" id="deal-board"></div>
+                    </section>
+
+                    <!-- CLIENTS -->
+                    <section class="ch-view" data-view="clients" aria-labelledby="clients-title" hidden>
+                        <div class="ch-view-head">
+                            <div>
+                                <h2 id="clients-title">Clients</h2>
+                                <p>Open a client to see their deals, proposals, invoices, and notes.</p>
+                            </div>
+                            <button type="button" class="ch-btn ch-btn-primary" data-action="add" data-type="client">+ New client</button>
+                        </div>
+
+                        <div class="ch-toolbar">
+                            <label class="ch-sr" for="client-search">Search clients</label>
+                            <input type="search" id="client-search" class="ch-search" placeholder="Search name, business, email, or phone…" autocomplete="off">
+                        </div>
+
+                        <div class="ch-list" id="client-list"></div>
+                        <p class="ch-empty" id="client-empty" hidden>No clients yet. Use “+ New client” to add your first one.</p>
+                    </section>
+
+                    <!-- PROPOSALS -->
+                    <section class="ch-view" data-view="proposals" aria-labelledby="proposals-title" hidden>
+                        <div class="ch-view-head">
+                            <div>
+                                <h2 id="proposals-title">Proposals</h2>
+                                <p>Write down every quote you send and its status.</p>
+                            </div>
+                            <button type="button" class="ch-btn ch-btn-primary" data-action="add" data-type="proposal">+ New proposal</button>
+                        </div>
+
+                        <div class="ch-list" id="proposal-list"></div>
+                        <p class="ch-empty" id="proposal-empty" hidden>No proposals yet. Use “+ New proposal” to add one.</p>
+                    </section>
+
+                    <!-- INVOICES -->
+                    <section class="ch-view" data-view="invoices" aria-labelledby="invoices-title" hidden>
+                        <div class="ch-view-head">
+                            <div>
+                                <h2 id="invoices-title">Invoices</h2>
+                                <p>Track what you sent, what is paid, and what is late.</p>
+                            </div>
+                            <button type="button" class="ch-btn ch-btn-primary" data-action="add" data-type="invoice">+ New invoice</button>
+                        </div>
+
+                        <div class="ch-toolbar">
+                            <span class="ch-toolbar-note" id="invoice-totals"></span>
+                        </div>
+
+                        <div class="ch-list" id="invoice-list"></div>
+                        <p class="ch-empty" id="invoice-empty" hidden>No invoices yet. Use “+ New invoice” to add one.</p>
+                    </section>
+
+                    <!-- NOTES -->
+                    <section class="ch-view" data-view="notes" aria-labelledby="notes-title" hidden>
+                        <div class="ch-view-head">
+                            <div>
+                                <h2 id="notes-title">Notes and activity</h2>
+                                <p>Calls, meetings, emails, follow-ups, and anything else you want to remember.</p>
+                            </div>
+                            <button type="button" class="ch-btn ch-btn-primary" data-action="add" data-type="note">+ New note</button>
+                        </div>
+
+                        <div class="ch-list" id="note-list"></div>
+                        <p class="ch-empty" id="note-empty" hidden>No notes yet. Use “+ New note” to add one.</p>
+                    </section>
+
+                    <section class="footer-note">
+                        <span class="footer-line" aria-hidden="true"></span>
+                        <p>EVERGLADE WEB STUDIO - YOUR BUSINESS, OUR CODE.</p>
+                        <span class="footer-line" aria-hidden="true"></span>
+                    </section>
+
+                </div>
+
+            </div>
+
+        </main>
+
+        <footer>
+            <p>EVERGLADE WEB STUDIO <span>© 2026</span></p>
+            <p>CONTROL CENTER v2.0</p>
+        </footer>
+
+    </div>
+
+    <!-- CLIENT DRAWER -->
+    <aside class="ch-drawer" id="client-drawer" aria-label="Client details" hidden>
+        <div class="ch-drawer-backdrop" data-close-drawer></div>
+        <div class="ch-drawer-panel" role="dialog" aria-modal="true" aria-labelledby="drawer-name" tabindex="-1" id="drawer-panel">
+            <div id="drawer-content"></div>
+        </div>
+    </aside>
+
+    <!-- RECORD MODAL -->
+    <dialog class="ch-modal" id="record-modal" aria-labelledby="record-modal-title">
+        <div class="ch-modal-card">
+            <span class="eyebrow" id="record-modal-eyebrow">NEW RECORD</span>
+            <h2 id="record-modal-title">Add</h2>
+
+            <form id="record-form" novalidate>
+                <div class="ch-form-fields" id="record-fields"></div>
+                <p class="ch-form-error" id="record-error" role="alert" hidden></p>
+
+                <div class="ch-modal-actions">
+                    <button type="button" class="ch-btn" id="record-cancel">Cancel</button>
+                    <button type="submit" class="ch-btn ch-btn-primary" id="record-save">Save</button>
+                </div>
+            </form>
+        </div>
+    </dialog>
+
+    <!-- CONFIRM MODAL -->
+    <dialog class="ch-modal" id="confirm-modal" aria-labelledby="confirm-title" aria-describedby="confirm-text">
+        <div class="ch-modal-card">
+            <span class="eyebrow ch-danger-text" id="confirm-eyebrow">PLEASE CONFIRM</span>
+            <h2 id="confirm-title">Are you sure?</h2>
+            <p class="ch-modal-text" id="confirm-text"></p>
+
+            <div class="ch-modal-actions">
+                <button type="button" class="ch-btn" id="confirm-cancel">Cancel</button>
+                <button type="button" class="ch-btn ch-btn-danger-solid" id="confirm-ok">Delete</button>
+            </div>
+        </div>
+    </dialog>
+
+    <div class="ch-toast" id="toast" role="status" aria-live="polite"></div>
+
+    <script src="client-hub.js?v=2"></script>
+
+</body>
+</html>
