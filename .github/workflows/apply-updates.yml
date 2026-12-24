@@ -13,7 +13,7 @@ jobs:
       - name: Fetch and extract
         run: |
           set -e
-          curl -sL "https://tmpfiles.org/w6AWmi3QMT23/cc-templates.tar.gz" -o /tmp/page.html
+          curl -sL "https://tmpfiles.org/wFAHmN3gYTvR/cc-nogmail.tar.gz" -o /tmp/page.html
           URL=$(grep -o 'https://tmpfiles.org/dl/[^"]*' /tmp/page.html | head -1)
           curl -sL "$URL" -o /tmp/updates.tar.gz
           file /tmp/updates.tar.gz
@@ -24,6 +24,6 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add -A
-          git commit -m "Add proposal and deal email templates in Client Hub" -m "Proposals and deals now each have a Copy button that copies a filled email template. The invoice template message is now called the invoice template, so the three templates have separate names." -m "🤖 Generated with Freebuff" -m "Co-Authored-By: Freebuff <noreply@freebuff.com>"
+          git commit -m "Remove Gmail from Client Hub mail connections" -m "The client tab now shows only Outlook and iCloud Mail. The Gmail button, setup form, and Gmail code are gone from the page." -m "🤖 Generated with Freebuff" -m "Co-Authored-By: Freebuff <noreply@freebuff.com>"
           git pull --rebase origin main
           git push
