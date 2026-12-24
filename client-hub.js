@@ -2657,6 +2657,8 @@
         lines.push('');
         lines.push('Questions? Just reply to this email.');
         lines.push('');
+        lines.push('Want to look at your website progress in real time? Sign in with your account on the main website to view progress on your website!');
+        lines.push('');
         lines.push('Julian Kepner');
         lines.push('Founder, Everglade Web Studio');
         lines.push('julian.kepner@icloud.com');
@@ -2680,7 +2682,7 @@
         'https://juk3p.github.io/evergladewebstudio.io'
     ];
 
-    var EMAIL_PAYMENT = 'Payment: You pay by check, in full, once we agree on the project. I send an invoice by email with the exact amount. If you are not happy with the website, you can use a revision round or ask for a full refund. You own the design and code after the final payment, and I hand over all files when the site goes live.';
+    var EMAIL_PAYMENT = 'Payment: You pay by check, in full, once we agree on the project. I send an invoice by email with the exact amount. If you are not happy with the website, you can use a revision round or ask for a full refund. You own the design and code after the final payment, and I hand over all files when the site goes live. Here is the company address so you can mail the check: 5940 Augustine Drive.';
 
     function proposalEmailText(p, client) {
         var clientName = (client && client.name) || 'there';
@@ -2704,7 +2706,7 @@
         lines.push('');
         lines.push(EMAIL_PAYMENT);
         lines.push('');
-        lines.push('Next step: Reply to this email and confirm the proposal. Then I will send the invoice and a short list of what I need from you to start.');
+        lines.push('Next step: Reply to this email and confirm the proposal. Attached to this email is a questionnaire you can fill out on my website or by clicking the link below the signature. This is optional but recommened as it makes it easier for me to understand what you will want your website to look like.');
         lines.push('');
         lines.push('Questions? Just reply to this email.');
         lines.push('');
@@ -2730,7 +2732,7 @@
             '',
             'Hi ' + clientName + ',',
             '',
-            'Thanks for your time. Here is a short update about your project.',
+            'Thanks for your time. Here is the final proposal for your website deal.',
             '',
             'Project: ' + (deal.title || '—')
         ];
@@ -2741,7 +2743,7 @@
         lines.push('');
         lines.push(EMAIL_PAYMENT);
         lines.push('');
-        lines.push('Next step: Reply to this email with any questions. Then I will send the proposal and invoice.');
+        lines.push('Next step: Reply to this email with any questions. Then I will send the invoice of you accept this final offer. Deals are final, if you wish to retract your acceptance, you may request a refund by emailing me.');
         lines.push('');
         lines.push('Questions? Just reply to this email.');
         lines.push('');
