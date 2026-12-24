@@ -2647,11 +2647,9 @@
             lines.push('Notes: ' + inv.notes);
         }
         lines.push('');
-        lines.push('Payment: You pay by check, in full, once we agree on the project. You own the design and code after the final payment, and I hand over all files when the site goes live. Here is the company address so you can mail the check to me: 5940 Augustine Drive.');
+        lines.push('Payment: You pay by check, in full, once we agree on the project. You own the design and code after the final payment, and I hand over all files when the site goes live.');
         lines.push('');
         lines.push('Questions? Just reply to this email.');
-        lines.push('');
-        lines.push('Want to see your progress in real time? Sign in to your account on the main website to see your websites live progress!');
         lines.push('');
         lines.push('Julian Kepner');
         lines.push('Founder, Everglade Web Studio');
@@ -2678,6 +2676,8 @@
 
     var EMAIL_PAYMENT = 'Payment: You pay by check, in full, once we agree on the project. I send an invoice by email with the exact amount. If you are not happy with the website, you can use a revision round or ask for a full refund. You own the design and code after the final payment, and I hand over all files when the site goes live.';
 
+    var ONBOARDING_URL = 'https://juk3p.github.io/onboarding-questionairre/';
+
     function proposalEmailText(p, client) {
         var clientName = (client && client.name) || 'there';
         var lines = [
@@ -2696,7 +2696,9 @@
         lines.push('');
         lines.push(EMAIL_PAYMENT);
         lines.push('');
-        lines.push('Next step: Reply to this email and confirm the proposal. Then I will send the final deal if you accept the this proposal. If you decline this proposal, I can write you a new one or you can email me exactly what package and service(s) you want for your website.');
+        lines.push('Next step: Reply to this email and confirm the proposal. Then I will send the invoice.');
+        lines.push('');
+        lines.push('Onboarding questionnaire: When you are ready, fill out this short form about your business so I have what I need to start: ' + ONBOARDING_URL);
         lines.push('');
         lines.push('Questions? Just reply to this email.');
         lines.push('');
@@ -2718,7 +2720,7 @@
         var lines = [
             'Hi ' + clientName + ',',
             '',
-            'Thanks for your time. Here is the final deal for your new website.',
+            'Thanks for your time. Here is the final proposal for your new website.',
             '',
             'Project: ' + (deal.title || '—')
         ];

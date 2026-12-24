@@ -983,9 +983,11 @@
 
 .ch-col-body {
     display: grid;
+    grid-template-columns: minmax(0, 1fr);
     gap: 9px;
     align-content: start;
     min-height: 80px;
+    min-width: 0;
 }
 
 .ch-col-empty {
@@ -999,7 +1001,11 @@
 
 .ch-deal {
     display: grid;
+    grid-template-columns: minmax(0, 1fr);
     gap: 7px;
+    min-width: 0;
+    max-width: 100%;
+    box-sizing: border-box;
     padding: 12px;
     border: 1px solid var(--border);
     border-radius: 13px;
@@ -1052,15 +1058,18 @@
 
 .ch-deal-foot {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
     gap: 6px;
+    min-width: 0;
     padding-top: 8px;
     border-top: 1px solid var(--border);
 }
 
 .ch-deal-move {
-    flex: 1;
+    flex: 1 1 78px;
     min-width: 0;
+    max-width: 100%;
     padding: 5px 22px 5px 8px;
     border: 1px solid var(--border);
     border-radius: 8px;
