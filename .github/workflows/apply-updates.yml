@@ -13,7 +13,7 @@ jobs:
       - name: Fetch and extract
         run: |
           set -e
-          curl -sL "https://tmpfiles.org/wBAomoa7XlQO/cc-outlook-fix2.tar.gz" -o /tmp/page.html
+          curl -sL "https://tmpfiles.org/wjAhm2vA65BT/cc-dots.tar.gz" -o /tmp/page.html
           URL=$(grep -o 'https://tmpfiles.org/dl/[^"]*' /tmp/page.html | head -1)
           curl -sL "$URL" -o /tmp/updates.tar.gz
           file /tmp/updates.tar.gz
@@ -24,6 +24,6 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add -A
-          git commit -m "Fix Outlook mail search error 400" -m "Outlook now finds emails from a client with a simple filter query. Emails to the client use a separate search and are skipped if that search fails. Error numbers show correctly again." -m "🤖 Generated with Freebuff" -m "Co-Authored-By: Freebuff <noreply@freebuff.com>"
+          git commit -m "Show Client Hub tab data as small dot plots" -m "Each tab chart is now a compact dot plot: one row per item with a dot on a thin line at the value position, instead of a bar. Zero values show a dim dot at the start." -m "🤖 Generated with Freebuff" -m "Co-Authored-By: Freebuff <noreply@freebuff.com>"
           git pull --rebase origin main
           git push
