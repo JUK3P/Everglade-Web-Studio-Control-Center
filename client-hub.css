@@ -971,6 +971,10 @@
     line-height: 1.5;
 }
 
+.ch-import-btn {
+    margin-left: auto;
+}
+
 /* LISTS */
 
 .ch-list {

@@ -21,6 +21,8 @@
     var HELPER_EMAIL = "julian.kepner@icloud.com";
     var CLOUD_ROOT = "clientHub";
     var CLOUD_RECORDS = "records";
+    var HANDOFF_KEY = "ews-clientHub-handoff";
+    var IG_STORAGE_KEY = "ews-invoices";
 
     var STAGES = [
         { id: 'lead', label: 'Lead' },
@@ -398,16 +400,11 @@
         }
     }
 
-    async function cloudWriteStore(store) {
+    async function cloudWriteOps(ops) {
+        if (!ops.length) return;
         var fb = await loadFirebase();
         if (!currentUid) throw { code: "unauthenticated" };
         var dbMod = fb.dbMod;
-        var ops = [];
-        ["clients", "deals", "proposals", "invoices", "notes"].forEach(function (coll) {
-            store[coll].forEach(function (rec) {
-                ops.push({ kind: KIND_BY_COLLECTION[coll], rec: rec });
-            });
-        });
         for (var start = 0; start < ops.length; start += 400) {
             var batch = dbMod.writeBatch(fb.db);
             ops.slice(start, start + 400).forEach(function (op) {
@@ -418,6 +415,16 @@
         }
     }
 
+    async function cloudWriteStore(store) {
+        var ops = [];
+        ["clients", "deals", "proposals", "invoices", "notes"].forEach(function (coll) {
+            store[coll].forEach(function (rec) {
+                ops.push({ kind: KIND_BY_COLLECTION[coll], rec: rec });
+            });
+        });
+        await cloudWriteOps(ops);
+    }
+
     async function cloudReplaceAll(store) {
         var existingIds = [];
         ["clients", "deals", "proposals", "invoices", "notes"].forEach(function (coll) {
@@ -425,6 +432,197 @@
         });
         await cloudDeleteIds(existingIds);
         await cloudWriteStore(store);
+    }
+
+    /* ---------- invoice generator import and handoff ---------- */
+
+    function writeHandoff() {
+        if (!currentUid) return;
+        try {
+            localStorage.setItem(HANDOFF_KEY, JSON.stringify({
+                exportedAt: new Date().toISOString(),
+                clients: data.clients.map(function (c) {
+                    return { id: c.id, name: c.name, company: c.company, email: c.email };
+                }),
+                invoices: data.invoices
+            }));
+        } catch (e) { /* ignore */ }
+    }
+
+    function clearHandoff() {
+        try { localStorage.removeItem(HANDOFF_KEY); } catch (e) { /* ignore */ }
+    }
+
+    function validDocId(value) {
+        return typeof value === "string" && value.length > 0 && value.length <= 100 && value.indexOf("/") === -1;
+    }
+
+    function readInvoiceGeneratorInvoices() {
+        var raw;
+        try {
+            raw = JSON.parse(localStorage.getItem(IG_STORAGE_KEY) || "[]");
+        } catch (e) {
+            return [];
+        }
+        if (!Array.isArray(raw)) return [];
+        return raw.filter(function (inv) {
+            return inv && typeof inv === "object" && String(inv.number || "").trim();
+        });
+    }
+
+    function igInvoiceTotal(inv) {
+        var items = Array.isArray(inv.items) ? inv.items : [];
+        var total = items.reduce(function (sum, item) {
+            var qty = Math.max(0, Number(item && item.quantity) || 0);
+            var price = Math.max(0, Number(item && item.price) || 0);
+            return sum + qty * price;
+        }, 0);
+        return Math.min(MAX_MONEY, Math.round(total * 100) / 100);
+    }
+
+    function igInvoiceNotes(inv) {
+        var parts = [];
+        var project = String(inv.projectName || "").trim();
+        if (project) parts.push("Project: " + project);
+        var items = (Array.isArray(inv.items) ? inv.items : []).map(function (item) {
+            var desc = String(item && item.description || "").trim() || "Item";
+            var qty = Math.max(0, Number(item && item.quantity) || 0);
+            return qty !== 1 ? desc + " ×" + qty : desc;
+        }).filter(Boolean);
+        var itemsText = items.join(", ");
+        if (itemsText) parts.push("Items: " + itemsText);
+        var note = String(inv.notes || "").trim();
+        if (note && !(itemsText && itemsText.indexOf(note) !== -1)) parts.push(note);
+        return parts.join(" · ").slice(0, 2000);
+    }
+
+    function planIgImport(igInvoices) {
+        var nowIso = new Date().toISOString();
+        var clients = data.clients.slice();
+        var byId = {};
+        var byNumber = {};
+        data.invoices.forEach(function (rec) {
+            byId[rec.id] = rec;
+            byNumber[String(rec.number || "").trim().toLowerCase()] = rec;
+        });
+
+        var newClients = [];
+        var items = [];
+        var created = 0;
+        var updated = 0;
+        var skipped = 0;
+
+        function findClient(email, name, company) {
+            var i;
+            if (email) {
+                for (i = 0; i < clients.length; i++) {
+                    if (String(clients[i].email || "").toLowerCase() === email) return clients[i];
+                }
+            }
+            if (name) {
+                for (i = 0; i < clients.length; i++) {
+                    if (String(clients[i].name || "").toLowerCase() === name) return clients[i];
+                }
+            }
+            if (company) {
+                for (i = 0; i < clients.length; i++) {
+                    if (String(clients[i].company || "").toLowerCase() === company) return clients[i];
+                }
+            }
+            return null;
+        }
+
+        igInvoices.forEach(function (inv) {
+            var number = String(inv.number || "").trim().slice(0, 30);
+            if (!number) { skipped++; return; }
+            var igId = validDocId(inv.id) ? inv.id : "";
+            var existing = (igId && byId[igId]) || byNumber[number.toLowerCase()] || null;
+
+            var cName = String(inv.clientName || "").trim();
+            var cEmail = String(inv.clientEmail || "").trim();
+            var cCompany = String(inv.clientBusiness || "").trim();
+            var client = findClient(cEmail.toLowerCase(), cName.toLowerCase(), cCompany.toLowerCase());
+            if (!client && (cName || cEmail || cCompany)) {
+                client = {
+                    id: makeId(),
+                    createdAt: nowIso,
+                    name: (cName || cCompany || cEmail).slice(0, 80),
+                    company: cCompany.slice(0, 80),
+                    email: EMAIL_RE.test(cEmail) ? cEmail.slice(0, 120) : "",
+                    phone: "",
+                    status: "active",
+                    source: "Invoice Generator",
+                    notes: ""
+                };
+                clients.push(client);
+                newClients.push(client);
+            }
+
+            var rec = {
+                id: existing ? existing.id : (igId || makeId()),
+                createdAt: existing && existing.createdAt ? existing.createdAt : nowIso,
+                number: number,
+                clientId: client ? client.id : (existing ? existing.clientId : ""),
+                amount: igInvoiceTotal(inv),
+                status: String(inv.status || "").trim().toLowerCase() === "paid" ? "paid" : "sent",
+                issued: isDateStr(inv.date) ? inv.date : (existing && existing.issued ? existing.issued : ""),
+                dueDate: isDateStr(inv.dueDate) ? inv.dueDate : "",
+                notes: igInvoiceNotes(inv),
+                updatedAt: nowIso
+            };
+
+            if (existing) updated++; else created++;
+            byId[rec.id] = rec;
+            byNumber[number.toLowerCase()] = rec;
+            items.push(rec);
+        });
+
+        var bits = ["Found " + igInvoices.length + " " + (igInvoices.length === 1 ? "invoice" : "invoices") + " in Invoice Generator."];
+        bits.push("This adds " + created + " new " + (created === 1 ? "invoice" : "invoices") + " and updates " + updated + " existing.");
+        if (newClients.length) bits.push("It also adds " + newClients.length + " new " + (newClients.length === 1 ? "client" : "clients") + ".");
+        if (skipped) bits.push(skipped + " without a number " + (skipped === 1 ? "is" : "are") + " skipped.");
+        bits.push("Matching invoices are updated, so you can import again later.");
+
+        return { newClients: newClients, items: items, created: created, updated: updated, skipped: skipped, text: bits.join(" ") };
+    }
+
+    function startIgImport() {
+        if (saving) return;
+        var igInvoices = readInvoiceGeneratorInvoices();
+        if (!igInvoices.length) {
+            toast("No saved invoices found in Invoice Generator on this browser. Save an invoice there first.", true);
+            return;
+        }
+        var plan = planIgImport(igInvoices);
+        askConfirm({
+            eyebrow: "IMPORT INVOICES",
+            title: "Import from Invoice Generator?",
+            text: plan.text,
+            okLabel: "Import " + (plan.items.length === 1 ? "invoice" : "invoices"),
+            danger: false,
+            onOk: function () { runIgImport(plan); }
+        });
+    }
+
+    async function runIgImport(plan) {
+        if (saving) return;
+        saving = true;
+        setSyncChip("Saving…");
+        try {
+            var ops = [];
+            plan.newClients.forEach(function (c) { ops.push({ kind: "client", rec: c }); });
+            plan.items.forEach(function (rec) { ops.push({ kind: "invoice", rec: rec }); });
+            await cloudWriteOps(ops);
+            plan.newClients.forEach(function (c) { applyLocalRecord("client", c); });
+            plan.items.forEach(function (rec) { applyLocalRecord("invoice", rec); });
+            renderAll();
+            finishSave(true);
+            toast("Imported from Invoice Generator: " + plan.created + " new, " + plan.updated + " updated.");
+        } catch (err) {
+            console.error("Client Hub invoice import failed:", err);
+            finishSave(false);
+            toast(syncErrorMessage(err), true);
+        }
     }
 
     /* ---------- views, sign-in state, and live sync ---------- */
@@ -458,6 +656,7 @@
     function finishSave(savedOk) {
         saving = false;
         setSyncChip(savedOk ? '' : 'Not saved — try again');
+        if (savedOk) writeHandoff();
         var queued = queuedSnapshot;
         queuedSnapshot = null;
         if (queued) applySnapshot(queued);
@@ -492,6 +691,7 @@
         var draft = captureDrawerDraft();
         data = next;
         renderAll();
+        writeHandoff();
         restoreDrawerDraft(draft);
     }
 
@@ -1657,6 +1857,7 @@
         saving = false;
         data = emptyData();
         setSyncChip('');
+        clearHandoff();
     }
 
     async function signOut() {
@@ -1699,6 +1900,7 @@
 
             attachListener(fb, colRef, user.uid);
             renderAll();
+            writeHandoff();
             setSyncChip('');
             showView(appView);
         } catch (err) {
@@ -1802,6 +2004,8 @@
             openDrawer(id);
         } else if (action === 'invoice-paid') {
             markInvoicePaid(id);
+        } else if (action === 'import-ig') {
+            startIgImport();
         }
     }
 
