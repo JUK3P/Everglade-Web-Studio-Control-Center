@@ -1571,7 +1571,16 @@
                 renderMailBox();
                 return;
             }
-            if (!listRes.ok) throw new Error('gmail-' + listRes.status);
+            if (!listRes.ok) {
+                var detail = '';
+                try {
+                    var errJson = await listRes.json();
+                    detail = (errJson && errJson.error && errJson.error.message) || '';
+                } catch (e2) { /* ignore */ }
+                var apiErr = new Error('gmail-' + listRes.status);
+                apiErr.detail = detail;
+                throw apiErr;
+            }
             var listJson = await listRes.json();
             var msgs = (listJson && Array.isArray(listJson.messages)) ? listJson.messages.slice(0, GMAIL_MAX) : [];
             var items = await Promise.all(msgs.map(function (m) {
@@ -1598,11 +1607,23 @@
             renderMailBox();
         } catch (err) {
             if (reqId !== gmailReqId) return;
-            console.warn('Gmail load failed:', err && err.message);
+            console.warn('Gmail load failed:', err && err.message, err && err.detail);
+            var code = String((err && err.message) || '');
+            var detail = String((err && err.detail) || '');
+            var loadMsg = 'Could not load emails right now. Check your internet connection and try again.';
+            if (code === 'gmail-403') {
+                if (/has not been used|disabled/i.test(detail)) {
+                    loadMsg = 'The Gmail API is off in your Google Cloud project. Turn on the Gmail API there, wait 2 minutes, then press Try again.';
+                } else if (/insufficient|scope/i.test(detail)) {
+                    loadMsg = 'This sign-in did not include the Gmail read permission. Press Connect Gmail to sign in again and allow it.';
+                } else {
+                    loadMsg = 'Google blocked the Gmail request. Turn on the Gmail API and allow the Gmail read scope in Google Cloud Console, then try again.';
+                }
+            } else if (code.indexOf('gmail-') === 0) {
+                loadMsg = 'Gmail returned an error (' + code.slice(6) + '). Press Try again. If it keeps failing, tell me this number.';
+            }
             gmailState = gmailEmpty(email, 'error');
-            gmailState.error = (err && err.message === 'gmail-403')
-                ? 'Google blocked the Gmail request. Turn on the Gmail API and allow the Gmail read scope in Google Cloud Console, then try again.'
-                : 'Could not load emails right now. Check your internet connection and try again.';
+            gmailState.error = loadMsg;
             renderMailBox();
         }
     }
