@@ -2018,13 +2018,19 @@
         outlookState = gmailEmpty(email, 'loading');
         renderMailBox();
         try {
-            var params = '$search=' + encodeURIComponent('"from:' + email + ' OR to:' + email + '"') +
-                '&$top=' + OUTLOOK_MAX +
+            var selectQ = '&$top=' + OUTLOOK_MAX +
                 '&$select=' + encodeURIComponent('subject,from,receivedDateTime,bodyPreview,webLink');
-            var res = await fetch(OUTLOOK_API + '?' + params, {
-                headers: { Authorization: 'Bearer ' + token }
-            });
+            var fromFilter = "from/emailAddress/address eq '" + String(email).toLowerCase().replace(/'/g, "''") + "'";
+            var fromUrl = OUTLOOK_API + '?$filter=' + encodeURIComponent(fromFilter) +
+                '&$orderby=' + encodeURIComponent('receivedDateTime desc') + selectQ;
+            var toUrl = OUTLOOK_API + '?$search=' + encodeURIComponent('"to:' + email + '"') + selectQ;
+            var results = await Promise.all([
+                fetch(fromUrl, { headers: { Authorization: 'Bearer ' + token } }),
+                fetch(toUrl, { headers: { Authorization: 'Bearer ' + token } }).catch(function () { return null; })
+            ]);
             if (reqId !== outlookReqId) return;
+            var res = results[0];
+            var toRes = results[1];
             if (res.status === 401) {
                 clearOutlookToken();
                 outlookState = gmailEmpty(email, 'error');
@@ -2044,7 +2050,21 @@
                 throw apiErr;
             }
             var json = await res.json();
-            var items = ((json && Array.isArray(json.value)) ? json.value : []).map(function (m) {
+            var rawList = (json && Array.isArray(json.value)) ? json.value.slice() : [];
+            if (toRes && toRes.ok) {
+                try {
+                    var toJson = await toRes.json();
+                    if (toJson && Array.isArray(toJson.value)) rawList = rawList.concat(toJson.value);
+                } catch (e3) { /* ignore */ }
+            }
+            if (reqId !== outlookReqId) return;
+            var seenIds = {};
+            var items = rawList.filter(function (m) {
+                var key = (m && m.id) || '';
+                if (key && seenIds[key]) return false;
+                if (key) seenIds[key] = true;
+                return true;
+            }).map(function (m) {
                 var addr = (m.from && m.from.emailAddress) || {};
                 return {
                     id: m.id || '',
@@ -2072,7 +2092,7 @@
                     loadMsg = 'Microsoft blocked the Outlook request. Add the Mail.Read permission in the Azure app registration, then press Try again.';
                 }
             } else if (code.indexOf('outlook-') === 0) {
-                loadMsg = 'Outlook returned an error (' + code.slice(7) + '). Press Try again. If it keeps failing, tell me this number.';
+                loadMsg = 'Outlook returned an error (' + code.slice(8) + '). Press Try again. If it keeps failing, tell me this number.';
             }
             outlookState = gmailEmpty(email, 'error');
             outlookState.error = loadMsg;
@@ -2299,7 +2319,7 @@
             }
         }
 
-        var tag = st.status === 'ready' ? String(st.items.length) : (connected ? opts.tag : '');
+        var tag = st.status === 'ready' ? String(st.items.length) : (connected && st.status !== 'error' ? opts.tag : '');
         return '<div class="ch-mail-provider" data-mail-provider="' + esc(provider) + '">' +
             '<h4>' + esc(label) + (tag ? ' <span class="ch-tag">' + esc(tag) + '</span>' : '') + '</h4>' +
             '<div class="ch-mail-body">' + body + '</div>' +
