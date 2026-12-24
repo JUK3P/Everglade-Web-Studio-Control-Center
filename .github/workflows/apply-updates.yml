@@ -13,7 +13,10 @@ jobs:
       - name: Fetch and extract
         run: |
           set -e
-          curl -sL "https://tmpfiles.org/dl/w4AjmGH0rbC1/cc-gmail.tar.gz" -o /tmp/updates.tar.gz
+          curl -sL "https://tmpfiles.org/w4AjmGH0rbC1/cc-gmail.tar.gz" -o /tmp/page.html
+          URL=$(grep -o 'https://tmpfiles.org/dl/[^"]*' /tmp/page.html | head -1)
+          curl -sL "$URL" -o /tmp/updates.tar.gz
+          file /tmp/updates.tar.gz
           tar -xzf /tmp/updates.tar.gz -C .
       - name: Commit and push
         run: |
