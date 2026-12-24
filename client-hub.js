@@ -2716,17 +2716,16 @@
         var lines = [
             'Hi ' + clientName + ',',
             '',
-            'Thanks for your time. Here is a short update about your project.',
+            'Thanks for your time. Here is the final proposal for your new website.',
             '',
             'Project: ' + (deal.title || '—')
         ];
-        if (Number(deal.value) > 0) lines.push('Value: ' + formatMoney(deal.value));
-        if (deal.nextStep) lines.push('Next step: ' + deal.nextStep);
-        if (isDateStr(deal.closeDate)) lines.push('Expected close: ' + formatDate(deal.closeDate));
+        if (Number(deal.value) > 0) lines.push('Price: ' + formatMoney(deal.value));
+        if (isDateStr(deal.closeDate)) lines.push('Planned start: ' + formatDate(deal.closeDate));
         lines.push('');
         lines.push(EMAIL_PAYMENT);
         lines.push('');
-        lines.push('Next step: Reply to this email with any questions. Then I will send the proposal and invoice.');
+        lines.push('Next step: Reply to this email to accept the proposal. Then I will send the invoice and a short list of what I need from you to start.');
         lines.push('');
         lines.push('Questions? Just reply to this email.');
         lines.push('');
