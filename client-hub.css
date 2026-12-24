@@ -777,65 +777,93 @@
     text-transform: uppercase;
 }
 
-.ch-dots {
-    display: grid;
-    gap: 6px;
+.ch-line-chart {
+    display: block;
 }
 
-.ch-dot-row {
-    display: grid;
-    grid-template-columns: minmax(96px, 180px) minmax(0, 1fr) auto;
-    align-items: center;
-    gap: 12px;
-    min-height: 22px;
-}
-
-.ch-dot-label {
-    color: var(--gray);
-    font-size: 11.5px;
-    font-weight: 600;
-    line-height: 1.4;
-    overflow-wrap: anywhere;
-}
-
-.ch-dot-plot {
+.ch-line-plot {
     position: relative;
-    height: 16px;
-    margin: 0 8px;
+    height: 190px;
+    margin: 4px 10px 0;
 }
 
-.ch-dot-line {
+.ch-line-grid {
     position: absolute;
     left: 0;
     right: 0;
-    top: 50%;
     height: 1px;
-    background: rgba(52, 211, 153, 0.22);
-    transform: translateY(-50%);
+    background: rgba(52, 211, 153, 0.16);
+    pointer-events: none;
 }
 
-.ch-dot-mark {
+.ch-line-svg {
     position: absolute;
-    top: 50%;
-    width: 10px;
-    height: 10px;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    overflow: visible;
+    pointer-events: none;
+}
+
+.ch-line-area {
+    fill: rgba(52, 211, 153, 0.12);
+    stroke: none;
+}
+
+.ch-line-path {
+    fill: none;
+    stroke: var(--green-light);
+    stroke-width: 2.5;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    vector-effect: non-scaling-stroke;
+    filter: drop-shadow(0 0 6px rgba(16, 185, 129, 0.45));
+}
+
+.ch-line-point {
+    position: absolute;
+    width: 9px;
+    height: 9px;
     border-radius: 50%;
     background: var(--green-light);
-    box-shadow: 0 0 10px rgba(16, 185, 129, 0.55);
-    transform: translate(-50%, -50%);
+    box-shadow: 0 0 0 3px rgba(16, 185, 129, 0.18), 0 0 10px rgba(16, 185, 129, 0.55);
+    transform: translate(-50%, 50%);
 }
 
-.ch-dot-mark.is-zero {
+.ch-line-point.is-zero {
     background: #4B5A51;
-    box-shadow: none;
+    box-shadow: 0 0 0 3px rgba(75, 90, 81, 0.18);
 }
 
-.ch-dot-value {
+.ch-line-val {
+    position: absolute;
+    left: 50%;
+    bottom: 13px;
+    transform: translateX(-50%);
     color: var(--green-light);
     font-family: var(--font-display);
     font-size: 12px;
     font-weight: 700;
     white-space: nowrap;
+}
+
+.ch-line-point.is-zero .ch-line-val {
+    color: var(--gray);
+}
+
+.ch-line-axis {
+    display: grid;
+    gap: 2px;
+    margin: 12px 10px 0;
+}
+
+.ch-line-xlabel {
+    color: var(--gray);
+    font-size: 11px;
+    font-weight: 600;
+    line-height: 1.35;
+    text-align: center;
+    overflow-wrap: normal;
 }
 
 .ch-chart-empty {
@@ -849,13 +877,21 @@
 }
 
 @media (max-width: 640px) {
-    .ch-dot-row {
-        grid-template-columns: minmax(0, 1fr) auto;
-        gap: 4px 12px;
+    .ch-line-plot {
+        height: 160px;
+        margin: 4px 0 0;
     }
 
-    .ch-dot-label {
-        grid-column: 1 / -1;
+    .ch-line-axis {
+        margin: 10px 0 0;
+    }
+
+    .ch-line-xlabel {
+        font-size: 9.5px;
+    }
+
+    .ch-line-val {
+        font-size: 11px;
     }
 }
 

@@ -1237,7 +1237,7 @@
         $('note-empty').hidden = items.length > 0;
     }
 
-    function dotPlotHtml(title, subtitle, items, hasData) {
+    function lineChartHtml(title, subtitle, items, hasData) {
         var html = '<div class="ch-chart-card">' +
             '<div class="ch-chart-head"><h3>' + esc(title) + '</h3>' +
             (subtitle ? '<span>' + esc(subtitle) + '</span>' : '') +
@@ -1247,22 +1247,64 @@
             return html + '<p class="ch-chart-empty">No data yet. Add records to see this chart.</p></div>';
         }
 
-        var max = 0;
-        items.forEach(function (item) {
-            if (item.value > max) max = item.value;
+        var values = items.map(function (item) {
+            var n = Number(item.value);
+            return isFinite(n) ? n : 0;
+        });
+        var max = Math.max.apply(null, [0].concat(values));
+        var min = Math.min.apply(null, [0].concat(values));
+        var span = max - min;
+        var count = items.length;
+
+        function round(num) {
+            return Math.round(num * 100) / 100;
+        }
+        function xPct(i) {
+            return count > 1 ? ((i + 0.5) / count) * 100 : 50;
+        }
+        function yPct(v) {
+            return span > 0 ? 8 + ((v - min) / span) * 72 : 8;
+        }
+
+        var linePoints = values.map(function (v, i) {
+            return round(xPct(i)) + ',' + round(100 - yPct(v));
+        }).join(' ');
+        var zeroY = round(100 - yPct(0));
+        var areaPoints = span > 0 && count > 1
+            ? round(xPct(0)) + ',' + zeroY + ' ' + linePoints + ' ' + round(xPct(count - 1)) + ',' + zeroY
+            : '';
+        var aria = title + ': ' + items.map(function (item) {
+            return item.label + ' ' + item.display;
+        }).join(', ');
+
+        html += '<div class="ch-line-chart">' +
+            '<div class="ch-line-plot" role="img" aria-label="' + esc(aria) + '">' +
+            '<span class="ch-line-grid" style="bottom:' + zeroY + '%" aria-hidden="true"></span>';
+
+        if (span > 0) {
+            html += '<span class="ch-line-grid" style="bottom:' + round(yPct(max)) + '%" aria-hidden="true"></span>';
+        }
+
+        if (count > 1) {
+            html += '<svg class="ch-line-svg" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">' +
+                (areaPoints ? '<polygon class="ch-line-area" points="' + areaPoints + '"/>' : '') +
+                '<polyline class="ch-line-path" points="' + linePoints + '"/>' +
+                '</svg>';
+        }
+
+        items.forEach(function (item, i) {
+            var v = values[i];
+            html += '<span class="ch-line-point' + (v === 0 ? ' is-zero' : '') + '" style="left:' + round(xPct(i)) + '%;bottom:' + round(yPct(v)) + '%" aria-hidden="true">' +
+                '<span class="ch-line-val">' + esc(item.display) + '</span></span>';
         });
 
-        html += '<div class="ch-dots">';
+        html += '</div><div class="ch-line-axis" style="grid-template-columns:repeat(' + count + ',minmax(0,1fr))">';
+
         items.forEach(function (item) {
-            var pct = max > 0 ? Math.round((item.value / max) * 100) : 0;
-            html += '<div class="ch-dot-row">' +
-                '<span class="ch-dot-label">' + esc(item.label) + '</span>' +
-                '<div class="ch-dot-plot"><span class="ch-dot-line" aria-hidden="true"></span>' +
-                '<span class="ch-dot-mark' + (item.value > 0 ? '' : ' is-zero') + '" style="left:' + pct + '%" aria-hidden="true"></span></div>' +
-                '<span class="ch-dot-value">' + esc(item.display) + '</span>' +
-                '</div>';
+            html += '<span class="ch-line-xlabel">' + esc(item.label) + '</span>';
         });
-        return html + '</div></div>';
+
+        return html + '</div></div></div>';
     }
 
     function setChart(id, html) {
@@ -1285,7 +1327,7 @@
         var paid = data.invoices.filter(function (i) { return i.status === 'paid'; });
         var paidValue = sum(paid.map(function (i) { return i.amount; }));
 
-        setChart('chart-overview', dotPlotHtml(
+        setChart('chart-overview', lineChartHtml(
             'Money at a glance',
             'Deal and invoice value',
             [
@@ -1297,7 +1339,7 @@
             data.deals.length + data.invoices.length > 0
         ));
 
-        setChart('chart-pipeline', dotPlotHtml(
+        setChart('chart-pipeline', lineChartHtml(
             'Deal value by stage',
             'All deals',
             STAGES.map(function (stage) {
@@ -1312,7 +1354,7 @@
             data.deals.length > 0
         ));
 
-        setChart('chart-clients', dotPlotHtml(
+        setChart('chart-clients', lineChartHtml(
             'Clients by status',
             'Number of clients',
             CLIENT_STATUS.map(function (status) {
@@ -1321,7 +1363,7 @@
             data.clients.length > 0
         ));
 
-        setChart('chart-proposals', dotPlotHtml(
+        setChart('chart-proposals', lineChartHtml(
             'Proposal value by status',
             'All proposals',
             PROPOSAL_STATUS.map(function (status) {
@@ -1341,7 +1383,7 @@
             { label: 'Unpaid', status: 'sent' },
             { label: 'Paid', status: 'paid' }
         ];
-        setChart('chart-invoices', dotPlotHtml(
+        setChart('chart-invoices', lineChartHtml(
             'Invoice amount by status',
             'All invoices',
             invoiceBuckets.map(function (bucket) {
@@ -1356,7 +1398,7 @@
             data.invoices.length > 0
         ));
 
-        setChart('chart-notes', dotPlotHtml(
+        setChart('chart-notes', lineChartHtml(
             'Notes by type',
             'Number of notes',
             NOTE_TYPES.map(function (type) {
