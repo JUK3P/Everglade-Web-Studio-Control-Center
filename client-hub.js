@@ -57,6 +57,8 @@
     var drawerReturnFocus = null;
     var clientQuery = '';
     var dragDealId = null;
+    var dragScrollRaf = 0;
+    var dragScrollDir = 0;
     var toastTimer = null;
 
     /* ---------- helpers ---------- */
@@ -1114,12 +1116,24 @@
                 okLabel: 'Import backup',
                 danger: false,
                 onOk: function () {
-                    data = normalizeData(parsed);
-                    closeDrawer();
-                    if (save()) {
-                        renderAll();
-                        toast('Backup imported.');
+                    var previous = data;
+                    var next = normalizeData(parsed);
+                    var stored = false;
+                    try {
+                        localStorage.setItem(STORAGE_KEY, JSON.stringify(next));
+                        stored = true;
+                    } catch (e) {
+                        stored = false;
                     }
+                    if (!stored) {
+                        data = previous;
+                        toast('Could not import the backup. This browser storage may be full.', true);
+                        return;
+                    }
+                    data = next;
+                    closeDrawer();
+                    renderAll();
+                    toast('Backup imported.');
                 }
             });
         };
@@ -1306,11 +1320,20 @@
     function handleDragEnd(event) {
         var card = event.target.closest ? event.target.closest('.ch-deal') : null;
         if (card) card.classList.remove('is-dragging');
+        stopDragScroll();
         clearDragHighlight();
         dragDealId = null;
     }
 
     function handleDragOver(event) {
+        var board = $('deal-board');
+        if (board) {
+            var rect = board.getBoundingClientRect();
+            if (event.clientX < rect.left + 48) setDragScroll(-1);
+            else if (event.clientX > rect.right - 48) setDragScroll(1);
+            else setDragScroll(0);
+        }
+
         var col = event.target.closest ? event.target.closest('.ch-col') : null;
         if (!col) return;
         event.preventDefault();
@@ -1327,6 +1350,7 @@
         var col = event.target.closest ? event.target.closest('.ch-col') : null;
         if (!col) return;
         event.preventDefault();
+        stopDragScroll();
         clearDragHighlight();
         var id = dragDealId;
         if (!id) {
@@ -1340,6 +1364,35 @@
     function clearDragHighlight() {
         var cols = document.querySelectorAll('.ch-col.is-over');
         for (var i = 0; i < cols.length; i++) cols[i].classList.remove('is-over');
+    }
+
+    /* Scroll the board when a dragged card is held near the left or right edge. */
+
+    function setDragScroll(dir) {
+        dragScrollDir = dir;
+        if (dir && !dragScrollRaf) {
+            dragScrollRaf = requestAnimationFrame(stepDragScroll);
+        }
+    }
+
+    function stepDragScroll() {
+        dragScrollRaf = 0;
+        if (!dragDealId || !dragScrollDir) return;
+        var board = $('deal-board');
+        if (!board) return;
+        var before = board.scrollLeft;
+        board.scrollLeft = before + dragScrollDir * 16;
+        if (board.scrollLeft !== before) {
+            dragScrollRaf = requestAnimationFrame(stepDragScroll);
+        }
+    }
+
+    function stopDragScroll() {
+        dragScrollDir = 0;
+        if (dragScrollRaf) {
+            cancelAnimationFrame(dragScrollRaf);
+            dragScrollRaf = 0;
+        }
     }
 
     if (document.readyState === 'loading') {
