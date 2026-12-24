@@ -2689,7 +2689,6 @@
             'Amount: ' + formatMoney(p.amount)
         ];
         if (isDateStr(p.validUntil)) lines.push('Valid until: ' + formatDate(p.validUntil));
-        lines.push('Status: ' + labelFor(PROPOSAL_STATUS, p.status, 'Draft'));
         lines.push('');
         lines.push('What is included:');
         lines.push(p.notes || 'Details to follow.');
