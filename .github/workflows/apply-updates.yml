@@ -13,7 +13,7 @@ jobs:
       - name: Fetch and extract
         run: |
           set -e
-          curl -sL "https://tmpfiles.org/wjAhm2vA65BT/cc-dots.tar.gz" -o /tmp/page.html
+          curl -sL "https://tmpfiles.org/wwAwmevlmPlw/cc-copy-email.tar.gz" -o /tmp/page.html
           URL=$(grep -o 'https://tmpfiles.org/dl/[^"]*' /tmp/page.html | head -1)
           curl -sL "$URL" -o /tmp/updates.tar.gz
           file /tmp/updates.tar.gz
@@ -24,6 +24,6 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add -A
-          git commit -m "Show Client Hub tab data as small dot plots" -m "Each tab chart is now a compact dot plot: one row per item with a dot on a thin line at the value position, instead of a bar. Zero values show a dim dot at the start." -m "🤖 Generated with Freebuff" -m "Co-Authored-By: Freebuff <noreply@freebuff.com>"
+          git commit -m "Add Copy email button for invoices in Client Hub" -m "The Invoices tab and the client drawer now have a Copy email button. It copies an email template filled with the client email, invoice number, amount, dates, status, and notes." -m "🤖 Generated with Freebuff" -m "Co-Authored-By: Freebuff <noreply@freebuff.com>"
           git pull --rebase origin main
           git push
