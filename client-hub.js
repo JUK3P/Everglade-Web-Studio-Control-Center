@@ -1244,7 +1244,7 @@
         $('note-empty').hidden = items.length > 0;
     }
 
-    function barChartHtml(title, subtitle, items, hasData) {
+    function dotPlotHtml(title, subtitle, items, hasData) {
         var html = '<div class="ch-chart-card">' +
             '<div class="ch-chart-head"><h3>' + esc(title) + '</h3>' +
             (subtitle ? '<span>' + esc(subtitle) + '</span>' : '') +
@@ -1259,13 +1259,14 @@
             if (item.value > max) max = item.value;
         });
 
-        html += '<div class="ch-bars">';
+        html += '<div class="ch-dots">';
         items.forEach(function (item) {
             var pct = max > 0 ? Math.round((item.value / max) * 100) : 0;
-            html += '<div class="ch-bar-row">' +
-                '<span class="ch-bar-label">' + esc(item.label) + '</span>' +
-                '<div class="ch-bar-track"><div class="ch-bar-fill" style="width:' + pct + '%"></div></div>' +
-                '<span class="ch-bar-value">' + esc(item.display) + '</span>' +
+            html += '<div class="ch-dot-row">' +
+                '<span class="ch-dot-label">' + esc(item.label) + '</span>' +
+                '<div class="ch-dot-plot"><span class="ch-dot-line" aria-hidden="true"></span>' +
+                '<span class="ch-dot-mark' + (item.value > 0 ? '' : ' is-zero') + '" style="left:' + pct + '%" aria-hidden="true"></span></div>' +
+                '<span class="ch-dot-value">' + esc(item.display) + '</span>' +
                 '</div>';
         });
         return html + '</div></div>';
@@ -1291,7 +1292,7 @@
         var paid = data.invoices.filter(function (i) { return i.status === 'paid'; });
         var paidValue = sum(paid.map(function (i) { return i.amount; }));
 
-        setChart('chart-overview', barChartHtml(
+        setChart('chart-overview', dotPlotHtml(
             'Money at a glance',
             'Deal and invoice value',
             [
@@ -1303,7 +1304,7 @@
             data.deals.length + data.invoices.length > 0
         ));
 
-        setChart('chart-pipeline', barChartHtml(
+        setChart('chart-pipeline', dotPlotHtml(
             'Deal value by stage',
             'All deals',
             STAGES.map(function (stage) {
@@ -1318,7 +1319,7 @@
             data.deals.length > 0
         ));
 
-        setChart('chart-clients', barChartHtml(
+        setChart('chart-clients', dotPlotHtml(
             'Clients by status',
             'Number of clients',
             CLIENT_STATUS.map(function (status) {
@@ -1327,7 +1328,7 @@
             data.clients.length > 0
         ));
 
-        setChart('chart-proposals', barChartHtml(
+        setChart('chart-proposals', dotPlotHtml(
             'Proposal value by status',
             'All proposals',
             PROPOSAL_STATUS.map(function (status) {
@@ -1347,7 +1348,7 @@
             { label: 'Unpaid', status: 'sent' },
             { label: 'Paid', status: 'paid' }
         ];
-        setChart('chart-invoices', barChartHtml(
+        setChart('chart-invoices', dotPlotHtml(
             'Invoice amount by status',
             'All invoices',
             invoiceBuckets.map(function (bucket) {
@@ -1362,7 +1363,7 @@
             data.invoices.length > 0
         ));
 
-        setChart('chart-notes', barChartHtml(
+        setChart('chart-notes', dotPlotHtml(
             'Notes by type',
             'Number of notes',
             NOTE_TYPES.map(function (type) {
