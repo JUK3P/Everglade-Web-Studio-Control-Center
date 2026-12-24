@@ -1225,6 +1225,134 @@
         $('note-empty').hidden = items.length > 0;
     }
 
+    function barChartHtml(title, subtitle, items, hasData) {
+        var html = '<div class="ch-chart-card">' +
+            '<div class="ch-chart-head"><h3>' + esc(title) + '</h3>' +
+            (subtitle ? '<span>' + esc(subtitle) + '</span>' : '') +
+            '</div>';
+
+        if (!hasData) {
+            return html + '<p class="ch-chart-empty">No data yet. Add records to see this chart.</p></div>';
+        }
+
+        var max = 0;
+        items.forEach(function (item) {
+            if (item.value > max) max = item.value;
+        });
+
+        html += '<div class="ch-bars">';
+        items.forEach(function (item) {
+            var pct = max > 0 ? Math.round((item.value / max) * 100) : 0;
+            html += '<div class="ch-bar-row">' +
+                '<span class="ch-bar-label">' + esc(item.label) + '</span>' +
+                '<div class="ch-bar-track"><div class="ch-bar-fill" style="width:' + pct + '%"></div></div>' +
+                '<span class="ch-bar-value">' + esc(item.display) + '</span>' +
+                '</div>';
+        });
+        return html + '</div></div>';
+    }
+
+    function setChart(id, html) {
+        var el = $(id);
+        if (el) el.innerHTML = html;
+    }
+
+    function renderCharts() {
+        function countItem(list, id, label) {
+            var n = list.filter(function (rec) { return rec === id; }).length;
+            return { label: label + (n ? ' (' + n + ')' : ''), value: n, display: String(n) };
+        }
+
+        var openDeals = data.deals.filter(isOpenDeal);
+        var openValue = sum(openDeals.map(function (d) { return d.value; }));
+        var negotiations = data.deals.filter(function (d) { return d.stage === 'negotiation'; });
+        var negoValue = sum(negotiations.map(function (d) { return d.value; }));
+        var unpaid = data.invoices.filter(function (i) { return i.status === 'sent'; });
+        var unpaidValue = sum(unpaid.map(function (i) { return i.amount; }));
+        var paid = data.invoices.filter(function (i) { return i.status === 'paid'; });
+        var paidValue = sum(paid.map(function (i) { return i.amount; }));
+
+        setChart('chart-overview', barChartHtml(
+            'Money at a glance',
+            'Deal and invoice value',
+            [
+                { label: 'Open deals', value: openValue, display: formatMoney(openValue) },
+                { label: 'In negotiation', value: negoValue, display: formatMoney(negoValue) },
+                { label: 'Unpaid invoices', value: unpaidValue, display: formatMoney(unpaidValue) },
+                { label: 'Paid revenue', value: paidValue, display: formatMoney(paidValue) }
+            ],
+            data.deals.length + data.invoices.length > 0
+        ));
+
+        setChart('chart-pipeline', barChartHtml(
+            'Deal value by stage',
+            'All deals',
+            STAGES.map(function (stage) {
+                var deals = data.deals.filter(function (d) { return d.stage === stage.id; });
+                var total = sum(deals.map(function (d) { return d.value; }));
+                return {
+                    label: stage.label + (deals.length ? ' (' + deals.length + ')' : ''),
+                    value: total,
+                    display: formatMoney(total)
+                };
+            }),
+            data.deals.length > 0
+        ));
+
+        setChart('chart-clients', barChartHtml(
+            'Clients by status',
+            'Number of clients',
+            CLIENT_STATUS.map(function (status) {
+                return countItem(data.clients.map(function (c) { return c.status; }), status.id, status.label);
+            }),
+            data.clients.length > 0
+        ));
+
+        setChart('chart-proposals', barChartHtml(
+            'Proposal value by status',
+            'All proposals',
+            PROPOSAL_STATUS.map(function (status) {
+                var list = data.proposals.filter(function (p) { return p.status === status.id; });
+                var total = sum(list.map(function (p) { return p.amount; }));
+                return {
+                    label: status.label + (list.length ? ' (' + list.length + ')' : ''),
+                    value: total,
+                    display: formatMoney(total)
+                };
+            }),
+            data.proposals.length > 0
+        ));
+
+        var invoiceBuckets = [
+            { label: 'Draft', status: 'draft' },
+            { label: 'Unpaid', status: 'sent' },
+            { label: 'Paid', status: 'paid' }
+        ];
+        setChart('chart-invoices', barChartHtml(
+            'Invoice amount by status',
+            'All invoices',
+            invoiceBuckets.map(function (bucket) {
+                var list = data.invoices.filter(function (i) { return i.status === bucket.status; });
+                var total = sum(list.map(function (i) { return i.amount; }));
+                return {
+                    label: bucket.label + (list.length ? ' (' + list.length + ')' : ''),
+                    value: total,
+                    display: formatMoney(total)
+                };
+            }),
+            data.invoices.length > 0
+        ));
+
+        setChart('chart-notes', barChartHtml(
+            'Notes by type',
+            'Number of notes',
+            NOTE_TYPES.map(function (type) {
+                return countItem(data.notes.map(function (n) { return n.type; }), type.id, type.label);
+            }),
+            data.notes.length > 0
+        ));
+    }
+
     function renderAll() {
         renderChips();
         renderOverview();
@@ -1233,6 +1361,7 @@
         renderProposals();
         renderInvoices();
         renderNotes();
+        renderCharts();
         if (drawerClientId) renderDrawer();
     }
 

@@ -17,7 +17,7 @@
     <link rel="apple-touch-icon" href="https://juk3p.github.io/evergladewebstudio.io/apple-touch-icon.png">
 
     <link rel="stylesheet" href="style.css">
-    <link rel="stylesheet" href="client-hub.css?v=7">
+    <link rel="stylesheet" href="client-hub.css?v=8">
 </head>
 
 <body>
@@ -141,6 +141,8 @@
 
                         <div class="ch-stats" id="ov-stats"></div>
 
+                        <div class="ch-chart" id="chart-overview"></div>
+
                         <div class="ch-panels">
                             <article class="ch-panel">
                                 <h3>In negotiation <span id="ov-nego-count"></span></h3>
@@ -169,6 +171,8 @@
                             <button type="button" class="ch-btn ch-btn-primary" data-action="add" data-type="deal">+ New deal</button>
                         </div>
 
+                        <div class="ch-chart" id="chart-pipeline"></div>
+
                         <div class="ch-board" id="deal-board"></div>
                     </section>
 
@@ -181,6 +185,8 @@
                             </div>
                             <button type="button" class="ch-btn ch-btn-primary" data-action="add" data-type="client">+ New client</button>
                         </div>
+
+                        <div class="ch-chart" id="chart-clients"></div>
 
                         <div class="ch-toolbar">
                             <label class="ch-sr" for="client-search">Search clients</label>
@@ -201,6 +207,8 @@
                             <button type="button" class="ch-btn ch-btn-primary" data-action="add" data-type="proposal">+ New proposal</button>
                         </div>
 
+                        <div class="ch-chart" id="chart-proposals"></div>
+
                         <div class="ch-list" id="proposal-list"></div>
                         <p class="ch-empty" id="proposal-empty" hidden>No proposals yet. Use “+ New proposal” to add one.</p>
                     </section>
@@ -214,6 +222,8 @@
                             </div>
                             <button type="button" class="ch-btn ch-btn-primary" data-action="add" data-type="invoice">+ New invoice</button>
                         </div>
+
+                        <div class="ch-chart" id="chart-invoices"></div>
 
                         <div class="ch-toolbar">
                             <span class="ch-toolbar-note" id="invoice-totals"></span>
@@ -233,6 +243,8 @@
                             </div>
                             <button type="button" class="ch-btn ch-btn-primary" data-action="add" data-type="note">+ New note</button>
                         </div>
+
+                        <div class="ch-chart" id="chart-notes"></div>
 
                         <div class="ch-list" id="note-list"></div>
                         <p class="ch-empty" id="note-empty" hidden>No notes yet. Use “+ New note” to add one.</p>
@@ -301,7 +313,7 @@
 
     <div class="ch-toast" id="toast" role="status" aria-live="polite"></div>
 
-    <script src="client-hub.js?v=8"></script>
+    <script src="client-hub.js?v=9"></script>
 
 </body>
 </html>

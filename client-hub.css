@@ -742,6 +742,105 @@
     text-align: center;
 }
 
+.ch-chart {
+    margin-bottom: 20px;
+}
+
+.ch-chart-card {
+    padding: 19px 20px;
+    background: linear-gradient(160deg, rgba(19, 29, 23, 0.92), rgba(10, 16, 12, 0.96));
+    border: 1px solid var(--border);
+    border-radius: 16px;
+}
+
+.ch-chart-head {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 6px 10px;
+    margin-bottom: 14px;
+}
+
+.ch-chart-head h3 {
+    font-family: var(--font-display);
+    font-size: 15px;
+    font-weight: 700;
+    letter-spacing: -0.1px;
+}
+
+.ch-chart-head span {
+    color: var(--gray);
+    font-size: 10px;
+    font-weight: 600;
+    letter-spacing: 1.2px;
+    text-transform: uppercase;
+}
+
+.ch-bars {
+    display: grid;
+    gap: 10px;
+}
+
+.ch-bar-row {
+    display: grid;
+    grid-template-columns: minmax(96px, 180px) minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 12px;
+}
+
+.ch-bar-label {
+    color: var(--gray);
+    font-size: 11.5px;
+    font-weight: 600;
+    line-height: 1.4;
+    overflow-wrap: anywhere;
+}
+
+.ch-bar-track {
+    height: 10px;
+    border-radius: 100px;
+    background: rgba(5, 8, 6, 0.6);
+    border: 1px solid var(--border);
+    overflow: hidden;
+}
+
+.ch-bar-fill {
+    height: 100%;
+    border-radius: 100px;
+    background: linear-gradient(90deg, var(--green-dark), var(--green), var(--green-light));
+    box-shadow: 0 0 12px rgba(16, 185, 129, 0.35);
+}
+
+.ch-bar-value {
+    color: var(--green-light);
+    font-family: var(--font-display);
+    font-size: 12px;
+    font-weight: 700;
+    white-space: nowrap;
+}
+
+.ch-chart-empty {
+    padding: 14px 12px;
+    border: 1px dashed var(--border);
+    border-radius: 12px;
+    color: #6F7C73;
+    font-size: 11.5px;
+    line-height: 1.5;
+    text-align: center;
+}
+
+@media (max-width: 640px) {
+    .ch-bar-row {
+        grid-template-columns: minmax(0, 1fr) auto;
+        gap: 6px 12px;
+    }
+
+    .ch-bar-label {
+        grid-column: 1 / -1;
+    }
+}
+
 /* PIPELINE BOARD */
 
 .ch-board {
