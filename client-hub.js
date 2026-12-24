@@ -2651,6 +2651,8 @@
         lines.push('');
         lines.push('Questions? Just reply to this email.');
         lines.push('');
+        lines.push('Want to see your progress in real time? Sign in to your account on the main website to see your websites live progress!');
+        lines.push('');
         lines.push('Julian Kepner');
         lines.push('Founder, Everglade Web Studio');
         lines.push('julian.kepner@icloud.com');
