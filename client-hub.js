@@ -2632,11 +2632,7 @@
 
     function invoiceEmailText(inv, client) {
         var clientName = (client && client.name) || 'there';
-        var to = (client && client.email) || '';
         var lines = [
-            'To: ' + to,
-            'Subject: Invoice ' + (inv.number || '') + ' from Everglade Web Studio',
-            '',
             'Hi ' + clientName + ',',
             '',
             'Here is your invoice from Everglade Web Studio.',
@@ -2682,11 +2678,7 @@
 
     function proposalEmailText(p, client) {
         var clientName = (client && client.name) || 'there';
-        var to = (client && client.email) || '';
         var lines = [
-            'To: ' + to,
-            'Subject: Your website proposal from Everglade Web Studio: ' + (p.title || ''),
-            '',
             'Hi ' + clientName + ',',
             '',
             'Thanks for your time. Here is the proposal for your new website.',
@@ -2721,11 +2713,7 @@
 
     function dealEmailText(deal, client) {
         var clientName = (client && client.name) || 'there';
-        var to = (client && client.email) || '';
         var lines = [
-            'To: ' + to,
-            'Subject: Your project with Everglade Web Studio: ' + (deal.title || ''),
-            '',
             'Hi ' + clientName + ',',
             '',
             'Thanks for your time. Here is a short update about your project.',
