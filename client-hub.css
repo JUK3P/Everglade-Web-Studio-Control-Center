@@ -1500,6 +1500,120 @@ body.ch-drawer-open {
     to { opacity: 1; transform: translateX(0); }
 }
 
+/* GMAIL: EMAILS FROM THIS CLIENT */
+
+.ch-mail-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 7px;
+    margin-top: 10px;
+}
+
+.ch-mail-actions .ch-btn {
+    padding: 9px 13px;
+    font-size: 11.5px;
+    border-radius: 9px;
+}
+
+.ch-mail-actions .ch-btn[disabled] {
+    opacity: 0.65;
+    cursor: default;
+}
+
+.ch-mail-note {
+    color: var(--gray);
+    font-size: 11.5px;
+    line-height: 1.55;
+}
+
+.ch-mail .ch-mini-list {
+    gap: 7px;
+}
+
+.ch-mail-item {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 10px;
+    color: var(--white);
+    text-decoration: none;
+    transition: border-color 0.25s ease, background 0.25s ease;
+}
+
+.ch-mail-item:hover,
+.ch-mail-item:focus-visible {
+    border-color: var(--border-strong);
+    background: rgba(16, 185, 129, 0.08);
+    outline: none;
+}
+
+.ch-mail-item strong {
+    color: var(--white);
+    font-weight: 600;
+}
+
+.ch-mail-open {
+    flex: 0 0 auto;
+    margin-top: 2px;
+    color: var(--green-light);
+    font-size: 12px;
+}
+
+.ch-mail-error {
+    padding: 10px 12px;
+    border: 1px solid rgba(248, 113, 113, 0.35);
+    border-radius: 10px;
+    background: rgba(248, 113, 113, 0.07);
+    color: #FCA5A5;
+    font-size: 11.5px;
+    line-height: 1.55;
+}
+
+.ch-mail-setup {
+    display: grid;
+    gap: 8px;
+    margin-top: 12px;
+    padding-top: 12px;
+    border-top: 1px dashed var(--border);
+}
+
+.ch-mail-setup label {
+    color: var(--gray);
+    font-size: 10.5px;
+    font-weight: 600;
+    letter-spacing: 0.4px;
+    text-transform: uppercase;
+}
+
+.ch-mail-setup input {
+    width: 100%;
+    padding: 10px 12px;
+    background: rgba(5, 8, 6, 0.72);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    color: var(--white);
+    font-family: var(--font-body);
+    font-size: 12px;
+    font-weight: 500;
+}
+
+.ch-mail-setup input::placeholder {
+    color: #6F7C73;
+}
+
+.ch-mail-setup input:focus {
+    outline: none;
+    border-color: var(--border-strong);
+    box-shadow: 0 0 0 3px rgba(52, 211, 153, 0.12);
+}
+
+.ch-mail-setup .ch-btn {
+    justify-self: start;
+    padding: 9px 13px;
+    font-size: 11.5px;
+    border-radius: 9px;
+}
+
 /* RESPONSIVE */
 
 @media (max-width: 900px) {

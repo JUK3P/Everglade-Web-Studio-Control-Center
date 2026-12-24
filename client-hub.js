@@ -23,6 +23,13 @@
     var CLOUD_RECORDS = "records";
     var HANDOFF_KEY = "ews-clientHub-handoff";
     var IG_STORAGE_KEY = "ews-invoices";
+    /* Google OAuth Web client ID for Gmail read access. Leave empty to paste it inside Client Hub. */
+    var GMAIL_CLIENT_ID = '';
+    var GMAIL_SCOPE = 'https://www.googleapis.com/auth/gmail.readonly';
+    var GMAIL_CLIENT_KEY = 'ews-gmail-client-id';
+    var GMAIL_TOKEN_KEY = 'ews-gmail-token';
+    var GMAIL_API = 'https://gmail.googleapis.com/gmail/v1/users/me';
+    var GMAIL_MAX = 8;
 
     var STAGES = [
         { id: 'lead', label: 'Lead' },
@@ -89,6 +96,9 @@
     var loadingView = $('loading-view');
     var loginView = $('login-view');
     var appView = $('app-view');
+    var gmailState = gmailEmpty('', 'idle');
+    var gmailReqId = 0;
+    var gisPromise = null;
 
     /* ---------- helpers ---------- */
 
@@ -1119,15 +1129,21 @@
         if (!client) return;
         drawerClientId = id;
         drawerReturnFocus = document.activeElement;
+        var cEmail = client.email || '';
+        var sameMail = gmailState.email && gmailState.email.toLowerCase() === cEmail.toLowerCase();
+        var autoLoad = !!cEmail && !sameMail && !!getGmailToken();
+        if (cEmail && !sameMail) gmailState = gmailEmpty(cEmail, autoLoad ? 'loading' : 'idle');
         renderDrawer();
         $('client-drawer').hidden = false;
         document.body.classList.add('ch-drawer-open');
         var panel = $('drawer-panel');
         if (panel) panel.focus();
+        if (autoLoad) gmailFetch(cEmail);
     }
 
     function closeDrawer() {
         if (!drawerClientId) return;
+        gmailReqId++;
         var hadOpen = !$('client-drawer').hidden;
         drawerClientId = null;
         $('client-drawer').hidden = true;
@@ -1178,6 +1194,11 @@
 
         if (c.notes) {
             html += '<div class="ch-drawer-section"><h3>Client notes</h3><p class="ch-drawer-text">' + esc(c.notes) + '</p></div>';
+        }
+
+        /* emails from this client (Gmail) */
+        if (c.email) {
+            html += '<div class="ch-drawer-section ch-mail" id="drawer-mail"></div>';
         }
 
         /* deals */
@@ -1258,6 +1279,305 @@
         html += '</div>';
 
         content.innerHTML = html;
+        renderMailBox();
+    }
+
+    /* ---------- Gmail: emails from this client ---------- */
+
+    function gmailEmpty(email, status) {
+        return {
+            email: email || '',
+            status: status || 'idle',
+            items: [],
+            error: '',
+            needsConnect: false,
+            setupError: '',
+            pendingClientId: ''
+        };
+    }
+
+    function gmailClientId() {
+        if (GMAIL_CLIENT_ID) return String(GMAIL_CLIENT_ID).trim();
+        try {
+            return String(localStorage.getItem(GMAIL_CLIENT_KEY) || '').trim();
+        } catch (e) {
+            return '';
+        }
+    }
+
+    function getGmailToken() {
+        try {
+            var raw = sessionStorage.getItem(GMAIL_TOKEN_KEY);
+            if (!raw) return '';
+            var t = JSON.parse(raw);
+            if (!t || !t.token || !(Number(t.exp) > Date.now() + 30000)) {
+                sessionStorage.removeItem(GMAIL_TOKEN_KEY);
+                return '';
+            }
+            return String(t.token);
+        } catch (e) {
+            return '';
+        }
+    }
+
+    function saveGmailToken(token, expiresIn) {
+        try {
+            sessionStorage.setItem(GMAIL_TOKEN_KEY, JSON.stringify({
+                token: token,
+                exp: Date.now() + (Number(expiresIn) || 3300) * 1000
+            }));
+        } catch (e) { /* ignore */ }
+    }
+
+    function clearGmailToken() {
+        try { sessionStorage.removeItem(GMAIL_TOKEN_KEY); } catch (e) { /* ignore */ }
+    }
+
+    function loadGis() {
+        if (window.google && window.google.accounts && window.google.accounts.oauth2) return Promise.resolve();
+        if (gisPromise) return gisPromise;
+        gisPromise = new Promise(function (resolve, reject) {
+            var s = document.createElement('script');
+            s.src = 'https://accounts.google.com/gsi/client';
+            s.async = true;
+            s.onload = function () {
+                if (window.google && window.google.accounts && window.google.accounts.oauth2) resolve();
+                else { gisPromise = null; reject(new Error('gis-load')); }
+            };
+            s.onerror = function () { gisPromise = null; reject(new Error('gis-load')); };
+            document.head.appendChild(s);
+        });
+        return gisPromise;
+    }
+
+    function requestGmailToken(clientId) {
+        return new Promise(function (resolve, reject) {
+            var settled = false;
+            function done(ok, value) {
+                if (settled) return;
+                settled = true;
+                if (ok) resolve(value); else reject(value);
+            }
+            try {
+                var client = window.google.accounts.oauth2.initTokenClient({
+                    client_id: clientId,
+                    scope: GMAIL_SCOPE,
+                    callback: function (resp) {
+                        if (resp && resp.access_token) done(true, resp);
+                        else done(false, new Error((resp && resp.error) || 'gmail-auth'));
+                    },
+                    error_callback: function (err) {
+                        done(false, new Error((err && err.type) || 'gmail-auth'));
+                    }
+                });
+                client.requestAccessToken();
+            } catch (e) {
+                done(false, new Error('gmail-auth'));
+            }
+        });
+    }
+
+    function gmailAuthMessage(code) {
+        var c = String(code || '');
+        if (c === 'access_denied' || c === 'popup_closed') {
+            return 'You closed the Google sign-in window. Press Connect Gmail to try again.';
+        }
+        if (c === 'invalid_client' || c === 'origin_mismatch' || c === 'invalid_request') {
+            return 'Google rejected this Client ID. Check the allowed web address in Google Cloud Console, then try again.';
+        }
+        if (c === 'gis-load') {
+            return 'Could not load Google sign-in. Check your internet connection and try again.';
+        }
+        return 'Could not connect to Gmail. Try again.';
+    }
+
+    function formatMailDate(ms) {
+        if (!ms) return '';
+        try {
+            return new Date(ms).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
+        } catch (e) {
+            return '';
+        }
+    }
+
+    function gmailFromName(from) {
+        var text = String(from || '').trim();
+        var m = text.match(/^"?(.+?)"?\s*<[^>]+>$/);
+        return m ? m[1].replace(/^"|"$/g, '') : text;
+    }
+
+    async function startGmailConnect() {
+        var c = clientById(drawerClientId);
+        if (!c || !c.email) return;
+        var clientId = gmailClientId();
+        if (!clientId) {
+            gmailState = gmailEmpty(c.email, 'idle');
+            renderMailBox();
+            return;
+        }
+        gmailState = gmailEmpty(c.email, 'connecting');
+        renderMailBox();
+        try {
+            await loadGis();
+            var resp = await requestGmailToken(clientId);
+            saveGmailToken(resp.access_token, resp.expires_in);
+            await gmailFetch(c.email);
+        } catch (err) {
+            console.warn('Gmail connect failed:', err && err.message);
+            gmailState = gmailEmpty(c.email, 'error');
+            gmailState.error = gmailAuthMessage(err && err.message);
+            gmailState.needsConnect = true;
+            renderMailBox();
+        }
+    }
+
+    async function gmailFetch(email) {
+        var c = clientById(drawerClientId);
+        if (!c || !c.email) return;
+        email = c.email;
+        var token = getGmailToken();
+        if (!token) {
+            gmailState = gmailEmpty(email, 'idle');
+            renderMailBox();
+            return;
+        }
+        var reqId = ++gmailReqId;
+        gmailState = gmailEmpty(email, 'loading');
+        renderMailBox();
+        try {
+            var headers = { Authorization: 'Bearer ' + token };
+            var listUrl = GMAIL_API + '/messages?maxResults=' + GMAIL_MAX + '&q=' + encodeURIComponent('from:' + email);
+            var listRes = await fetch(listUrl, { headers: headers });
+            if (reqId !== gmailReqId) return;
+            if (listRes.status === 401) {
+                clearGmailToken();
+                gmailState = gmailEmpty(email, 'error');
+                gmailState.error = 'Your Gmail connection expired. Press Connect Gmail to sign in again.';
+                gmailState.needsConnect = true;
+                renderMailBox();
+                return;
+            }
+            if (!listRes.ok) throw new Error('gmail-' + listRes.status);
+            var listJson = await listRes.json();
+            var msgs = (listJson && Array.isArray(listJson.messages)) ? listJson.messages.slice(0, GMAIL_MAX) : [];
+            var items = await Promise.all(msgs.map(function (m) {
+                return fetch(GMAIL_API + '/messages/' + encodeURIComponent(m.id) + '?format=metadata&metadataHeaders=From&metadataHeaders=Subject&metadataHeaders=Date', { headers: headers })
+                    .then(function (r) { return r.ok ? r.json() : null; })
+                    .then(function (j) {
+                        if (!j) return null;
+                        var h = {};
+                        var hs = (j.payload && j.payload.headers) || [];
+                        hs.forEach(function (x) { h[String(x.name || '').toLowerCase()] = String(x.value || ''); });
+                        return {
+                            id: m.id,
+                            from: h.from || '',
+                            subject: h.subject || '(No subject)',
+                            date: Number(j.internalDate) || 0,
+                            snippet: String(j.snippet || '')
+                        };
+                    })
+                    .catch(function () { return null; });
+            }));
+            if (reqId !== gmailReqId) return;
+            gmailState = gmailEmpty(email, 'ready');
+            gmailState.items = items.filter(Boolean);
+            renderMailBox();
+        } catch (err) {
+            if (reqId !== gmailReqId) return;
+            console.warn('Gmail load failed:', err && err.message);
+            gmailState = gmailEmpty(email, 'error');
+            gmailState.error = (err && err.message === 'gmail-403')
+                ? 'Google blocked the Gmail request. Turn on the Gmail API and allow the Gmail read scope in Google Cloud Console, then try again.'
+                : 'Could not load emails right now. Check your internet connection and try again.';
+            renderMailBox();
+        }
+    }
+
+    function saveGmailClientId() {
+        var c = clientById(drawerClientId);
+        if (!c || !c.email) return;
+        var input = $('gmail-client-input');
+        var value = input ? String(input.value || '').trim() : '';
+        if (!/^[A-Za-z0-9._-]+\.apps\.googleusercontent\.com$/.test(value)) {
+            gmailState = gmailEmpty(c.email, 'idle');
+            gmailState.setupError = 'That does not look like a Google Client ID. It ends with .apps.googleusercontent.com.';
+            gmailState.pendingClientId = value;
+            renderMailBox();
+            return;
+        }
+        try { localStorage.setItem(GMAIL_CLIENT_KEY, value); } catch (e) { /* ignore */ }
+        startGmailConnect();
+    }
+
+    function renderMailBox() {
+        var box = $('drawer-mail');
+        if (!box) return;
+        var c = clientById(drawerClientId);
+        if (!c || !c.email) { box.innerHTML = ''; return; }
+
+        var email = c.email;
+        var same = gmailState.email && gmailState.email.toLowerCase() === email.toLowerCase();
+        var st = same ? gmailState : gmailEmpty(email, 'idle');
+        var connected = !!getGmailToken();
+        var clientId = gmailClientId();
+        var body = '';
+        var buttons = '';
+
+        if (st.status === 'connecting') {
+            body = '<p class="ch-mail-note">Waiting for Google sign-in…</p>';
+            buttons = '<button type="button" class="ch-btn" disabled>Connecting…</button>';
+        } else if (st.status === 'loading') {
+            body = '<p class="ch-mail-note">Checking your inbox…</p>';
+            buttons = '<button type="button" class="ch-btn" disabled>Loading…</button>';
+        } else if (st.status === 'ready') {
+            buttons = '<button type="button" class="ch-mini-btn" data-action="gmail-refresh">Refresh</button>';
+            if (!st.items.length) {
+                body = '<p class="ch-mini-empty">No emails from ' + esc(email) + ' yet.</p>';
+            } else {
+                body = '<div class="ch-mini-list">' + st.items.map(function (m) {
+                    var href = 'https://mail.google.com/mail/u/0/#all/' + encodeURIComponent(m.id);
+                    return '<a class="ch-mini ch-mail-item" href="' + esc(href) + '" target="_blank" rel="noopener noreferrer">' +
+                        '<div class="ch-mini-body">' +
+                        '<strong>' + esc(m.subject) + '</strong>' +
+                        (m.snippet ? '<small>' + esc(m.snippet) + '</small>' : '') +
+                        '<small class="ch-mini-when">' + esc(gmailFromName(m.from)) + (m.date ? ' · ' + esc(formatMailDate(m.date)) : '') + '</small>' +
+                        '</div>' +
+                        '<span class="ch-mail-open" aria-hidden="true">↗</span>' +
+                        '</a>';
+                }).join('') + '</div>';
+            }
+        } else if (st.status === 'error') {
+            body = '<p class="ch-mail-error" role="alert">' + esc(st.error || 'Could not load emails.') + '</p>';
+            buttons = (st.needsConnect || !connected)
+                ? '<button type="button" class="ch-btn" data-action="gmail-connect">Connect Gmail</button>'
+                : '<button type="button" class="ch-btn" data-action="gmail-refresh">Try again</button>';
+        } else {
+            body = '<p class="ch-mail-note">' + (connected
+                ? 'Show emails in your Gmail inbox from ' + esc(email) + '.'
+                : 'See emails in your Gmail inbox from ' + esc(email) + '. You pick the Google account one time.') + '</p>';
+            if (clientId) {
+                buttons = connected
+                    ? '<button type="button" class="ch-btn" data-action="gmail-refresh">Load emails</button>'
+                    : '<button type="button" class="ch-btn ch-btn-primary" data-action="gmail-connect">Connect Gmail</button>';
+            }
+        }
+
+        var setup = '';
+        if (!clientId) {
+            setup = '<form class="ch-mail-setup" id="gmail-setup-form" novalidate>' +
+                '<label for="gmail-client-input">Google Client ID</label>' +
+                '<input id="gmail-client-input" type="text" autocomplete="off" spellcheck="false" placeholder="1234567890-abc.apps.googleusercontent.com" value="' + esc(st.pendingClientId || '') + '">' +
+                (st.setupError ? '<p class="ch-mail-error" role="alert">' + esc(st.setupError) + '</p>' : '') +
+                '<p class="ch-mail-note">Make a Web client ID in Google Cloud Console. Add <strong>' + esc(location.origin) + '</strong> as an allowed web address. Add the Gmail read scope. Then paste the Client ID here. It stays in this browser.</p>' +
+                '<button type="submit" class="ch-btn">Save Client ID</button>' +
+                '</form>';
+        }
+
+        var tag = st.status === 'ready' ? String(st.items.length) : (connected ? 'Gmail' : '');
+        box.innerHTML = '<h3>Emails from this client' + (tag ? ' <span class="ch-tag">' + esc(tag) + '</span>' : '') + '</h3>' +
+            '<div class="ch-mail-body">' + body + '</div>' +
+            (buttons ? '<div class="ch-mail-actions">' + buttons + '</div>' : '') +
+            setup;
     }
 
     /* ---------- record modal ---------- */
@@ -1773,9 +2093,15 @@
         board.addEventListener('drop', handleDrop);
 
         $('drawer-content').addEventListener('submit', function (event) {
-            if (event.target.id !== 'drawer-note-form') return;
-            event.preventDefault();
-            addDrawerNote(event.target);
+            if (event.target.id === 'drawer-note-form') {
+                event.preventDefault();
+                addDrawerNote(event.target);
+                return;
+            }
+            if (event.target.id === 'gmail-setup-form') {
+                event.preventDefault();
+                saveGmailClientId();
+            }
         });
 
         var initial = String(location.hash || '').replace('#', '');
@@ -1858,6 +2184,9 @@
         data = emptyData();
         setSyncChip('');
         clearHandoff();
+        gmailReqId++;
+        clearGmailToken();
+        gmailState = gmailEmpty('', 'idle');
     }
 
     async function signOut() {
@@ -2006,6 +2335,13 @@
             markInvoicePaid(id);
         } else if (action === 'import-ig') {
             startIgImport();
+        } else if (action === 'gmail-connect') {
+            startGmailConnect();
+        } else if (action === 'gmail-refresh') {
+            var mailClient = clientById(drawerClientId);
+            if (!mailClient || !mailClient.email) return;
+            if (getGmailToken()) gmailFetch(mailClient.email);
+            else startGmailConnect();
         }
     }
 
