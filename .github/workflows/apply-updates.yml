@@ -13,7 +13,7 @@ jobs:
       - name: Fetch and extract
         run: |
           set -e
-          curl -sL "https://tmpfiles.org/woARm0b7pGaa/cc-charts.tar.gz" -o /tmp/page.html
+          curl -sL "https://tmpfiles.org/wkAem4aPeGEl/cc-mail-all.tar.gz" -o /tmp/page.html
           URL=$(grep -o 'https://tmpfiles.org/dl/[^"]*' /tmp/page.html | head -1)
           curl -sL "$URL" -o /tmp/updates.tar.gz
           file /tmp/updates.tar.gz
@@ -24,6 +24,6 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add -A
-          git commit -m "Add a chart to each Client Hub tab" -m "Each tab now shows a bar chart of its own data: overview money totals, deal value by stage, clients by status, proposal value by status, invoice amount by status and notes by type." -m "🤖 Generated with Freebuff" -m "Co-Authored-By: Freebuff <noreply@freebuff.com>"
+          git commit -m "Add Outlook and iCloud mail to Client Hub" -m "The emails card now has Outlook and iCloud Mail blocks next to Gmail. Outlook uses Microsoft sign-in in the browser. iCloud Mail uses a small Cloudflare Worker relay in the mail-relay folder." -m "🤖 Generated with Freebuff" -m "Co-Authored-By: Freebuff <noreply@freebuff.com>"
           git pull --rebase origin main
           git push
