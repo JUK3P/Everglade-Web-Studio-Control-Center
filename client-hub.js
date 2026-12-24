@@ -1060,6 +1060,7 @@
         html += '<div class="ch-deal-foot">' +
             '<label class="ch-sr" for="mv-' + esc(deal.id) + '">Move deal</label>' +
             '<select class="ch-deal-move" id="mv-' + esc(deal.id) + '" data-deal-move="' + esc(deal.id) + '">' + options + '</select>' +
+            '<button type="button" class="ch-mini-btn" data-action="copy-deal-email" data-id="' + esc(deal.id) + '">Copy deal</button>' +
             '<button type="button" class="ch-mini-btn danger" data-action="delete" data-type="deal" data-id="' + esc(deal.id) + '">Delete</button>' +
             '</div></article>';
         return html;
@@ -1174,6 +1175,7 @@
                 '<div class="ch-row-side">' +
                 '<span class="ch-amount' + (p.status === 'accepted' ? ' is-paid' : p.status === 'declined' ? ' is-muted' : '') + '">' + esc(formatMoney(p.amount)) + '</span>' +
                 '<span class="ch-chip ' + proposalChipClass(p.status) + '">' + esc(labelFor(PROPOSAL_STATUS, p.status, 'Draft')) + '</span>' +
+                '<button type="button" class="ch-icon-btn" data-action="copy-proposal-email" data-id="' + esc(p.id) + '">Copy proposal</button>' +
                 '<button type="button" class="ch-icon-btn" data-action="edit" data-type="proposal" data-id="' + esc(p.id) + '">Edit</button>' +
                 '<button type="button" class="ch-icon-btn danger" data-action="delete" data-type="proposal" data-id="' + esc(p.id) + '">Delete</button>' +
                 '</div></article>';
@@ -1491,9 +1493,10 @@
             deals.forEach(function (d) {
                 var bits = [labelFor(STAGES, d.stage, 'Lead')];
                 if (d.nextStep) bits.push('Next: ' + d.nextStep);
-                html += '<div class="ch-mini is-click" data-action="edit" data-type="deal" data-id="' + esc(d.id) + '">' +
-                    '<div class="ch-mini-body"><strong>' + esc(d.title) + '</strong><small>' + esc(bits.join(' · ')) + '</small></div>' +
-                    '<span class="ch-mini-val">' + esc(formatMoney(d.value)) + '</span></div>';
+                html += '<div class="ch-mini">' +
+                    '<div class="ch-mini-body is-click" data-action="edit" data-type="deal" data-id="' + esc(d.id) + '"><strong>' + esc(d.title) + '</strong><small>' + esc(bits.join(' · ')) + '</small></div>' +
+                    '<span class="ch-mini-val">' + esc(formatMoney(d.value)) + '</span>' +
+                    '<button type="button" class="ch-mini-btn" data-action="copy-deal-email" data-id="' + esc(d.id) + '">Copy deal</button></div>';
             });
         }
         html += '</div></div>';
@@ -1504,10 +1507,11 @@
             html += '<p class="ch-mini-empty">No proposals for this client yet.</p>';
         } else {
             proposals.forEach(function (p) {
-                html += '<div class="ch-mini is-click" data-action="edit" data-type="proposal" data-id="' + esc(p.id) + '">' +
-                    '<div class="ch-mini-body"><strong>' + esc(p.title) + '</strong><small>' + esc(labelFor(PROPOSAL_STATUS, p.status, 'Draft')) +
+                html += '<div class="ch-mini">' +
+                    '<div class="ch-mini-body is-click" data-action="edit" data-type="proposal" data-id="' + esc(p.id) + '"><strong>' + esc(p.title) + '</strong><small>' + esc(labelFor(PROPOSAL_STATUS, p.status, 'Draft')) +
                     (isDateStr(p.validUntil) ? ' · Valid until ' + esc(formatDate(p.validUntil)) : '') + '</small></div>' +
-                    '<span class="ch-mini-val">' + esc(formatMoney(p.amount)) + '</span></div>';
+                    '<span class="ch-mini-val">' + esc(formatMoney(p.amount)) + '</span>' +
+                    '<button type="button" class="ch-mini-btn" data-action="copy-proposal-email" data-id="' + esc(p.id) + '">Copy proposal</button></div>';
             });
         }
         html += '</div></div>';
@@ -2868,8 +2872,93 @@
         if (!inv) return;
         var client = clientById(inv.clientId);
         var copied = await copyTextToClipboard(invoiceEmailText(inv, client));
-        if (copied) toast('Email template copied.');
-        else toast('Could not copy the email template. Try again.', true);
+        if (copied) toast('Invoice template copied.');
+        else toast('Could not copy the invoice template. Try again.', true);
+    }
+
+    var EMAIL_SIGNATURE = [
+        'Julian Kepner',
+        'Founder, Everglade Web Studio',
+        'julian.kepner@icloud.com',
+        'https://juk3p.github.io/evergladewebstudio.io'
+    ];
+
+    var EMAIL_PAYMENT = 'Payment: You pay by check, in full, once we agree on the project. I send an invoice by email with the exact amount. If you are not happy with the website, you can use a revision round or ask for a full refund. You own the design and code after the final payment, and I hand over all files when the site goes live.';
+
+    function proposalEmailText(p, client) {
+        var clientName = (client && client.name) || 'there';
+        var to = (client && client.email) || '';
+        var lines = [
+            'To: ' + to,
+            'Subject: Your website proposal from Everglade Web Studio: ' + (p.title || ''),
+            '',
+            'Hi ' + clientName + ',',
+            '',
+            'Thanks for your time. Here is the proposal for your new website.',
+            '',
+            'Proposal: ' + (p.title || '—'),
+            'Amount: ' + formatMoney(p.amount)
+        ];
+        if (isDateStr(p.validUntil)) lines.push('Valid until: ' + formatDate(p.validUntil));
+        lines.push('Status: ' + labelFor(PROPOSAL_STATUS, p.status, 'Draft'));
+        lines.push('');
+        lines.push('What is included:');
+        lines.push(p.notes || 'Details to follow.');
+        lines.push('');
+        lines.push(EMAIL_PAYMENT);
+        lines.push('');
+        lines.push('Next step: Reply to this email and confirm the proposal. Then I will send the invoice and a short list of what I need from you to start.');
+        lines.push('');
+        lines.push('Questions? Just reply to this email.');
+        lines.push('');
+        lines = lines.concat(EMAIL_SIGNATURE);
+        return lines.join('\n');
+    }
+
+    async function copyProposalEmail(id) {
+        var p = findRec('proposal', id);
+        if (!p) return;
+        var client = clientById(p.clientId);
+        var copied = await copyTextToClipboard(proposalEmailText(p, client));
+        if (copied) toast('Proposal template copied.');
+        else toast('Could not copy the proposal template. Try again.', true);
+    }
+
+    function dealEmailText(deal, client) {
+        var clientName = (client && client.name) || 'there';
+        var to = (client && client.email) || '';
+        var lines = [
+            'To: ' + to,
+            'Subject: Your project with Everglade Web Studio: ' + (deal.title || ''),
+            '',
+            'Hi ' + clientName + ',',
+            '',
+            'Thanks for your time. Here is a short update about your project.',
+            '',
+            'Project: ' + (deal.title || '—')
+        ];
+        if (Number(deal.value) > 0) lines.push('Value: ' + formatMoney(deal.value));
+        lines.push('Stage: ' + labelFor(STAGES, deal.stage, 'Lead'));
+        if (deal.nextStep) lines.push('Next step: ' + deal.nextStep);
+        if (isDateStr(deal.closeDate)) lines.push('Expected close: ' + formatDate(deal.closeDate));
+        lines.push('');
+        lines.push(EMAIL_PAYMENT);
+        lines.push('');
+        lines.push('Next step: Reply to this email with any questions. Then I will send the proposal and invoice.');
+        lines.push('');
+        lines.push('Questions? Just reply to this email.');
+        lines.push('');
+        lines = lines.concat(EMAIL_SIGNATURE);
+        return lines.join('\n');
+    }
+
+    async function copyDealEmail(id) {
+        var deal = findRec('deal', id);
+        if (!deal) return;
+        var client = clientById(deal.clientId);
+        var copied = await copyTextToClipboard(dealEmailText(deal, client));
+        if (copied) toast('Deal template copied.');
+        else toast('Could not copy the deal template. Try again.', true);
     }
 
     async function markInvoicePaid(id) {
@@ -3273,6 +3362,10 @@
             markInvoicePaid(id);
         } else if (action === 'copy-invoice-email') {
             copyInvoiceEmail(id);
+        } else if (action === 'copy-proposal-email') {
+            copyProposalEmail(id);
+        } else if (action === 'copy-deal-email') {
+            copyDealEmail(id);
         } else if (action === 'import-ig') {
             startIgImport();
         } else if (action === 'gmail-connect') {
