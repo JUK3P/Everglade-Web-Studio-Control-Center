@@ -9,6 +9,18 @@
     var EMAIL_RE = /^\S+@\S+\.\S+$/;
     var DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
     var MAX_MONEY = 1000000000;
+    var FIREBASE_CONFIG = {
+        apiKey: "AIzaSyAfgVjED5cDZFttjZXzgC5d6-c_BtaqnKI",
+        authDomain: "everglade-client-portal.firebaseapp.com",
+        projectId: "everglade-client-portal",
+        storageBucket: "everglade-client-portal.firebasestorage.app",
+        messagingSenderId: "917902138649",
+        appId: "1:917902138649:web:07bb59c1bbdb084cd6b988"
+    };
+    var SDK = "https://www.gstatic.com/firebasejs/10.12.5";
+    var HELPER_EMAIL = "julian.kepner@icloud.com";
+    var CLOUD_ROOT = "clientHub";
+    var CLOUD_RECORDS = "records";
 
     var STAGES = [
         { id: 'lead', label: 'Lead' },
@@ -49,8 +61,15 @@
         note: { collection: 'notes', noun: 'note' }
     };
     var VIEWS = ['overview', 'pipeline', 'clients', 'proposals', 'invoices', 'notes'];
+    var KIND_BY_COLLECTION = {
+        clients: 'client',
+        deals: 'deal',
+        proposals: 'proposal',
+        invoices: 'invoice',
+        notes: 'note'
+    };
 
-    var data = loadData();
+    var data = emptyData();
     var editing = null;
     var confirmCb = null;
     var drawerClientId = null;
@@ -60,6 +79,14 @@
     var dragScrollRaf = 0;
     var dragScrollDir = 0;
     var toastTimer = null;
+    var currentUid = null;
+    var saving = false;
+    var fbPromise = null;
+    var liveListenerStop = null;
+    var queuedSnapshot = null;
+    var loadingView = $('loading-view');
+    var loginView = $('login-view');
+    var appView = $('app-view');
 
     /* ---------- helpers ---------- */
 
@@ -191,7 +218,11 @@
         };
     }
 
-    function loadData() {
+    function emptyData() {
+        return { clients: [], deals: [], proposals: [], invoices: [], notes: [] };
+    }
+
+    function loadLocalData() {
         var raw = null;
         try {
             raw = JSON.parse(localStorage.getItem(STORAGE_KEY) || 'null');
@@ -201,12 +232,19 @@
         return normalizeData(raw);
     }
 
-    function save() {
+    function clearLocalData() {
+        try { localStorage.removeItem(STORAGE_KEY); } catch (e) { /* ignore */ }
+    }
+
+    function countRecords(store) {
+        return store.clients.length + store.deals.length + store.proposals.length +
+            store.invoices.length + store.notes.length;
+    }
+
+    function sameStore(a, b) {
         try {
-            localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
-            return true;
+            return JSON.stringify(a) === JSON.stringify(b);
         } catch (e) {
-            toast('Could not save on this device. Check that your browser allows storage.', true);
             return false;
         }
     }
@@ -221,16 +259,273 @@
         return null;
     }
 
-    function upsertRecord(type, rec) {
+    function applyLocalRecord(type, rec) {
         var list = data[TYPE_INFO[type].collection];
         for (var i = 0; i < list.length; i++) {
             if (list[i].id === rec.id) {
                 list[i] = rec;
-                return save();
+                return;
             }
         }
         list.push(rec);
-        return save();
+    }
+
+    /* ---------- firebase (loaded only when needed) ---------- */
+
+    function loadFirebase() {
+        if (fbPromise) return fbPromise;
+        fbPromise = (async function () {
+            var mods = await Promise.all([
+                import(SDK + "/firebase-app.js"),
+                import(SDK + "/firebase-auth.js"),
+                import(SDK + "/firebase-firestore.js")
+            ]);
+            var appMod = mods[0];
+            var authMod = mods[1];
+            var dbMod = mods[2];
+            var app = appMod.initializeApp(FIREBASE_CONFIG);
+            return {
+                app: app,
+                auth: authMod.getAuth(app),
+                db: dbMod.getFirestore(app),
+                authMod: authMod,
+                dbMod: dbMod
+            };
+        })();
+        fbPromise.catch(function () { fbPromise = null; });
+        return fbPromise;
+    }
+
+    function friendlyAuthError(err) {
+        var code = err && err.code ? err.code : "";
+        if (code === "auth/invalid-credential" || code === "auth/wrong-password" ||
+            code === "auth/user-not-found" || code === "auth/invalid-login-credentials") {
+            return "Email or password is not correct.";
+        }
+        if (code === "auth/invalid-email") return "Type a valid email address.";
+        if (code === "auth/too-many-requests") return "Too many tries. Wait a few minutes and try again.";
+        if (code === "auth/user-disabled") return "This account is turned off. Email " + HELPER_EMAIL + " for help.";
+        if (code === "auth/operation-not-allowed" || code === "auth/configuration-not-found") {
+            return "Email sign-in is not turned on yet. Email " + HELPER_EMAIL + " for help.";
+        }
+        if (code === "auth/unauthorized-domain") {
+            return "This web address is not allowed for sign-in yet. Email " + HELPER_EMAIL + " for help.";
+        }
+        if (code === "auth/network-request-failed") {
+            return "Check your internet connection and try again.";
+        }
+        return "Could not sign in right now. Check your internet connection and try again.";
+    }
+
+    function syncErrorMessage(err) {
+        if (err && err.code === "permission-denied") {
+            return "Firestore blocked this change. Add the clientHub rule in Firebase Console (Firestore → Rules), then try again.";
+        }
+        if (err && err.code === "unauthenticated") {
+            return "You are signed out. Sign in again to save.";
+        }
+        return "Could not save. Check your internet connection and try again.";
+    }
+
+    /* ---------- cloud records ---------- */
+
+    function recordToCloud(kind, rec) {
+        var out = Object.assign({}, rec);
+        delete out.id;
+        out.kind = kind;
+        return out;
+    }
+
+    function recordFromCloud(kind, id, raw, knownClients) {
+        raw = raw || {};
+        var base = {
+            id: id,
+            createdAt: typeof raw.createdAt === "string" && raw.createdAt ? raw.createdAt : new Date().toISOString()
+        };
+        var fields = {};
+        Object.keys(raw).forEach(function (key) {
+            if (key === "kind" || key === "id" || key === "createdAt") return;
+            var value = raw[key];
+            fields[key] = value == null ? "" : String(value);
+        });
+        var result = buildRecord(kind, fields, base, knownClients);
+        if (result.error) return null;
+        if (result.record.updatedAt && typeof raw.updatedAt === "string" && raw.updatedAt) {
+            result.record.updatedAt = raw.updatedAt;
+        }
+        return result.record;
+    }
+
+    function recordsFromSnapshot(snap) {
+        var next = emptyData();
+        var pending = [];
+        snap.forEach(function (docSnap) {
+            var raw = docSnap.data() || {};
+            if (TYPE_INFO[raw.kind]) {
+                pending.push({ kind: raw.kind, id: docSnap.id, raw: raw });
+            }
+        });
+        pending.filter(function (item) { return item.kind === "client"; }).forEach(function (item) {
+            var rec = recordFromCloud(item.kind, item.id, item.raw, []);
+            if (rec) next.clients.push(rec);
+        });
+        pending.filter(function (item) { return item.kind !== "client"; }).forEach(function (item) {
+            var rec = recordFromCloud(item.kind, item.id, item.raw, next.clients);
+            if (rec) next[TYPE_INFO[item.kind].collection].push(rec);
+        });
+        return next;
+    }
+
+    async function cloudPut(kind, rec) {
+        var fb = await loadFirebase();
+        if (!currentUid) throw { code: "unauthenticated" };
+        var dbMod = fb.dbMod;
+        var ref = dbMod.doc(fb.db, CLOUD_ROOT, currentUid, CLOUD_RECORDS, rec.id);
+        await dbMod.setDoc(ref, recordToCloud(kind, rec));
+    }
+
+    async function cloudDeleteIds(ids) {
+        if (!ids.length) return;
+        var fb = await loadFirebase();
+        if (!currentUid) throw { code: "unauthenticated" };
+        var dbMod = fb.dbMod;
+        for (var start = 0; start < ids.length; start += 400) {
+            var batch = dbMod.writeBatch(fb.db);
+            ids.slice(start, start + 400).forEach(function (id) {
+                batch.delete(dbMod.doc(fb.db, CLOUD_ROOT, currentUid, CLOUD_RECORDS, id));
+            });
+            await batch.commit();
+        }
+    }
+
+    async function cloudWriteStore(store) {
+        var fb = await loadFirebase();
+        if (!currentUid) throw { code: "unauthenticated" };
+        var dbMod = fb.dbMod;
+        var ops = [];
+        ["clients", "deals", "proposals", "invoices", "notes"].forEach(function (coll) {
+            store[coll].forEach(function (rec) {
+                ops.push({ kind: KIND_BY_COLLECTION[coll], rec: rec });
+            });
+        });
+        for (var start = 0; start < ops.length; start += 400) {
+            var batch = dbMod.writeBatch(fb.db);
+            ops.slice(start, start + 400).forEach(function (op) {
+                var ref = dbMod.doc(fb.db, CLOUD_ROOT, currentUid, CLOUD_RECORDS, op.rec.id);
+                batch.set(ref, recordToCloud(op.kind, op.rec));
+            });
+            await batch.commit();
+        }
+    }
+
+    async function cloudReplaceAll(store) {
+        var existingIds = [];
+        ["clients", "deals", "proposals", "invoices", "notes"].forEach(function (coll) {
+            data[coll].forEach(function (rec) { existingIds.push(rec.id); });
+        });
+        await cloudDeleteIds(existingIds);
+        await cloudWriteStore(store);
+    }
+
+    /* ---------- views, sign-in state, and live sync ---------- */
+
+    function showView(view) {
+        [loadingView, loginView, appView].forEach(function (el) {
+            if (el) el.hidden = el !== view;
+        });
+        try { window.scrollTo(0, 0); } catch (e) { /* ignore */ }
+    }
+
+    function setLoginStatus(text, tone) {
+        var el = $('login-status');
+        if (!el) return;
+        el.textContent = text || '';
+        el.className = 'ch-form-status' + (tone === 'error' ? ' is-error' : tone === 'ok' ? ' is-ok' : '');
+    }
+
+    function setLoginBusy(busy) {
+        var btn = document.querySelector('#login-form button[type="submit"]');
+        if (!btn) return;
+        btn.disabled = !!busy;
+        btn.textContent = busy ? 'Signing in…' : 'Sign In →';
+    }
+
+    function setSyncChip(text) {
+        var el = $('sync-status');
+        if (el) el.textContent = text || 'Synced to your account';
+    }
+
+    function finishSave(savedOk) {
+        saving = false;
+        setSyncChip(savedOk ? '' : 'Not saved — try again');
+        var queued = queuedSnapshot;
+        queuedSnapshot = null;
+        if (queued) applySnapshot(queued);
+    }
+
+    function captureDrawerDraft() {
+        var textEl = $('drawer-note-text');
+        if (!textEl) return null;
+        var typeEl = $('drawer-note-type');
+        return {
+            text: textEl.value,
+            type: typeEl ? typeEl.value : 'note',
+            focused: document.activeElement === textEl
+        };
+    }
+
+    function restoreDrawerDraft(draft) {
+        if (!draft) return;
+        var textEl = $('drawer-note-text');
+        if (!textEl) return;
+        var typeEl = $('drawer-note-type');
+        if (draft.text) textEl.value = draft.text;
+        if (typeEl && draft.type) typeEl.value = draft.type;
+        if (draft.focused) {
+            try { textEl.focus(); } catch (e) { /* ignore */ }
+        }
+    }
+
+    function applySnapshot(snap) {
+        var next = recordsFromSnapshot(snap);
+        if (sameStore(next, data)) return;
+        var draft = captureDrawerDraft();
+        data = next;
+        renderAll();
+        restoreDrawerDraft(draft);
+    }
+
+    function stopListener() {
+        queuedSnapshot = null;
+        if (!liveListenerStop) return;
+        try { liveListenerStop(); } catch (e) { /* ignore */ }
+        liveListenerStop = null;
+    }
+
+    function attachListener(fb, colRef, uid) {
+        stopListener();
+        liveListenerStop = fb.dbMod.onSnapshot(colRef,
+            function (snap) {
+                if (currentUid !== uid) return;
+                if (snap.metadata && snap.metadata.hasPendingWrites) return;
+                if (saving) {
+                    queuedSnapshot = snap;
+                    return;
+                }
+                applySnapshot(snap);
+            },
+            function (err) {
+                if (currentUid !== uid) return;
+                console.error('Client Hub live update failed:', err);
+                stopListener();
+                var message = 'Live updates stopped. Refresh the page to see new records.';
+                if (err && err.code === 'permission-denied') {
+                    message = 'Firestore blocked live updates. Check the clientHub rule in Firebase Console (Firestore → Rules), then refresh the page.';
+                }
+                setSyncChip('Sync stopped — refresh the page');
+                toast(message, true);
+            }
+        );
     }
 
     function clientById(id) {
@@ -887,8 +1182,17 @@
         if (first) first.focus();
     }
 
-    function buildRecord(type, raw, existing) {
+    function clientKnown(list, id) {
+        if (!id) return false;
+        for (var i = 0; i < list.length; i++) {
+            if (list[i].id === id) return true;
+        }
+        return false;
+    }
+
+    function buildRecord(type, raw, existing, knownClients) {
         var rec = existing ? Object.assign({}, existing) : { id: makeId(), createdAt: new Date().toISOString() };
+        var clients = knownClients || data.clients;
         var value;
 
         if (type === 'client') {
@@ -907,7 +1211,7 @@
             if (value === null) return { error: 'Enter a value of $0 or more, or leave it empty.' };
             if (raw.closeDate && !isDateStr(raw.closeDate)) return { error: 'Enter a valid close date, or leave it empty.' };
             rec.title = raw.title.slice(0, 90);
-            rec.clientId = clientById(raw.clientId) ? raw.clientId : '';
+            rec.clientId = clientKnown(clients, raw.clientId) ? raw.clientId : '';
             rec.value = value;
             rec.stage = validChoice(STAGES, raw.stage, 'lead');
             rec.nextStep = (raw.nextStep || '').slice(0, 140);
@@ -919,7 +1223,7 @@
             if (value === null) return { error: 'Enter an amount of $0 or more, or leave it empty.' };
             if (raw.validUntil && !isDateStr(raw.validUntil)) return { error: 'Enter a valid date, or leave it empty.' };
             rec.title = raw.title.slice(0, 90);
-            rec.clientId = clientById(raw.clientId) ? raw.clientId : '';
+            rec.clientId = clientKnown(clients, raw.clientId) ? raw.clientId : '';
             rec.amount = value;
             rec.status = validChoice(PROPOSAL_STATUS, raw.status, 'draft');
             rec.validUntil = isDateStr(raw.validUntil) ? raw.validUntil : '';
@@ -932,7 +1236,7 @@
             if (raw.issued && !isDateStr(raw.issued)) return { error: 'Enter a valid issue date, or leave it empty.' };
             if (raw.dueDate && !isDateStr(raw.dueDate)) return { error: 'Enter a valid due date, or leave it empty.' };
             rec.number = raw.number.slice(0, 30);
-            rec.clientId = clientById(raw.clientId) ? raw.clientId : '';
+            rec.clientId = clientKnown(clients, raw.clientId) ? raw.clientId : '';
             rec.amount = value;
             rec.status = validChoice(INVOICE_STATUS, raw.status, 'draft');
             rec.issued = isDateStr(raw.issued) ? raw.issued : '';
@@ -941,7 +1245,7 @@
             rec.updatedAt = new Date().toISOString();
         } else if (type === 'note') {
             if (!raw.text) return { error: 'Write the note first.' };
-            rec.clientId = clientById(raw.clientId) ? raw.clientId : '';
+            rec.clientId = clientKnown(clients, raw.clientId) ? raw.clientId : '';
             rec.type = validChoice(NOTE_TYPES, raw.type, 'note');
             rec.text = raw.text.slice(0, 4000);
         } else {
@@ -951,14 +1255,16 @@
         return { record: rec };
     }
 
-    function submitRecordForm(event) {
+    async function submitRecordForm(event) {
         event.preventDefault();
-        if (!editing) return;
+        if (!editing || saving) return;
 
         var type = editing.type;
         var id = editing.id;
         var modal = $('record-modal');
         var errEl = $('record-error');
+        var saveBtn = $('record-save');
+        var defaultLabel = saveBtn ? saveBtn.textContent : 'Save';
 
         var raw = {};
         new FormData($('record-form')).forEach(function (value, key) {
@@ -979,12 +1285,35 @@
             return;
         }
 
-        if (!upsertRecord(type, result.record)) return;
-
         var noun = TYPE_INFO[type].noun;
-        modal.close();
-        renderAll();
-        toast(capitalize(noun) + (existing ? ' updated.' : ' added.'));
+        var wasNew = !existing;
+        saving = true;
+        setSyncChip('Saving…');
+        errEl.hidden = true;
+        if (saveBtn) {
+            saveBtn.disabled = true;
+            saveBtn.textContent = 'Saving…';
+        }
+
+        try {
+            await cloudPut(type, result.record);
+            applyLocalRecord(type, result.record);
+            modal.close();
+            editing = null;
+            renderAll();
+            finishSave(true);
+            toast(capitalize(noun) + (wasNew ? ' added.' : ' updated.'));
+        } catch (err) {
+            console.error('Client Hub save failed:', err);
+            errEl.textContent = syncErrorMessage(err);
+            errEl.hidden = false;
+            finishSave(false);
+        } finally {
+            if (saveBtn) {
+                saveBtn.disabled = false;
+                saveBtn.textContent = defaultLabel;
+            }
+        }
     }
 
     /* ---------- delete and confirm ---------- */
@@ -1035,49 +1364,86 @@
         });
     }
 
-    function deleteRecord(type, id) {
+    async function deleteRecord(type, id) {
         var info = TYPE_INFO[type];
-        if (!info) return;
+        if (!info || saving) return;
 
+        var ids = [id];
         if (type === 'client') {
-            data.deals = data.deals.filter(function (d) { return d.clientId !== id; });
-            data.proposals = data.proposals.filter(function (p) { return p.clientId !== id; });
-            data.invoices = data.invoices.filter(function (i) { return i.clientId !== id; });
-            data.notes = data.notes.filter(function (n) { return n.clientId !== id; });
-            data.clients = data.clients.filter(function (c) { return c.id !== id; });
-            if (drawerClientId === id) closeDrawer();
-        } else {
-            data[info.collection] = data[info.collection].filter(function (r) { return r.id !== id; });
+            ['deals', 'proposals', 'invoices', 'notes'].forEach(function (coll) {
+                data[coll].forEach(function (rec) {
+                    if (rec.clientId === id) ids.push(rec.id);
+                });
+            });
         }
 
-        if (save()) {
+        saving = true;
+        setSyncChip('Saving…');
+        try {
+            await cloudDeleteIds(ids);
+            if (type === 'client') {
+                data.deals = data.deals.filter(function (d) { return d.clientId !== id; });
+                data.proposals = data.proposals.filter(function (p) { return p.clientId !== id; });
+                data.invoices = data.invoices.filter(function (i) { return i.clientId !== id; });
+                data.notes = data.notes.filter(function (n) { return n.clientId !== id; });
+                data.clients = data.clients.filter(function (c) { return c.id !== id; });
+                if (drawerClientId === id) closeDrawer();
+            } else {
+                data[info.collection] = data[info.collection].filter(function (r) { return r.id !== id; });
+            }
+            if (editing && editing.id === id) {
+                editing = null;
+                if ($('record-modal').open) $('record-modal').close();
+            }
             renderAll();
+            finishSave(true);
             toast(capitalize(info.noun) + ' deleted.');
+        } catch (err) {
+            console.error('Client Hub delete failed:', err);
+            finishSave(false);
+            toast(syncErrorMessage(err), true);
         }
     }
 
     /* ---------- deal stage and invoice actions ---------- */
 
-    function moveDeal(id, stage) {
+    async function moveDeal(id, stage) {
         var deal = findRec('deal', id);
-        if (!deal || !TYPE_INFO.deal || !validChoice(STAGES, stage, '')) return;
-        if (deal.stage === stage) return;
-        deal.stage = stage;
-        deal.updatedAt = new Date().toISOString();
-        if (save()) {
+        if (!deal || saving) return;
+        if (!validChoice(STAGES, stage, '') || deal.stage === stage) return;
+        var updated = Object.assign({}, deal, { stage: stage, updatedAt: new Date().toISOString() });
+        saving = true;
+        setSyncChip('Saving…');
+        try {
+            await cloudPut('deal', updated);
+            applyLocalRecord('deal', updated);
             renderAll();
+            finishSave(true);
             toast('Deal moved to ' + labelFor(STAGES, stage, stage) + '.');
+        } catch (err) {
+            console.error('Client Hub move failed:', err);
+            renderAll();
+            finishSave(false);
+            toast(syncErrorMessage(err), true);
         }
     }
 
-    function markInvoicePaid(id) {
+    async function markInvoicePaid(id) {
         var inv = findRec('invoice', id);
-        if (!inv || inv.status === 'paid') return;
-        inv.status = 'paid';
-        inv.updatedAt = new Date().toISOString();
-        if (save()) {
+        if (!inv || inv.status === 'paid' || saving) return;
+        var updated = Object.assign({}, inv, { status: 'paid', updatedAt: new Date().toISOString() });
+        saving = true;
+        setSyncChip('Saving…');
+        try {
+            await cloudPut('invoice', updated);
+            applyLocalRecord('invoice', updated);
             renderAll();
+            finishSave(true);
             toast(inv.number + ' marked as paid.');
+        } catch (err) {
+            console.error('Client Hub mark paid failed:', err);
+            finishSave(false);
+            toast(syncErrorMessage(err), true);
         }
     }
 
@@ -1112,28 +1478,24 @@
             askConfirm({
                 eyebrow: 'IMPORT BACKUP',
                 title: 'Replace saved records?',
-                text: 'This replaces the clients, deals, proposals, invoices, and notes saved in this browser with the backup file. You cannot undo this.',
+                text: 'This replaces the clients, deals, proposals, invoices, and notes saved in your account with the backup file. You cannot undo this.',
                 okLabel: 'Import backup',
                 danger: false,
                 onOk: function () {
-                    var previous = data;
                     var next = normalizeData(parsed);
-                    var stored = false;
-                    try {
-                        localStorage.setItem(STORAGE_KEY, JSON.stringify(next));
-                        stored = true;
-                    } catch (e) {
-                        stored = false;
-                    }
-                    if (!stored) {
-                        data = previous;
-                        toast('Could not import the backup. This browser storage may be full.', true);
-                        return;
-                    }
-                    data = next;
-                    closeDrawer();
-                    renderAll();
-                    toast('Backup imported.');
+                    saving = true;
+                    setSyncChip('Saving…');
+                    cloudReplaceAll(next).then(function () {
+                        data = next;
+                        closeDrawer();
+                        renderAll();
+                        finishSave(true);
+                        toast('Backup imported.');
+                    }).catch(function (err) {
+                        console.error('Client Hub import failed:', err);
+                        finishSave(false);
+                        toast(syncErrorMessage(err), true);
+                    });
                 }
             });
         };
@@ -1195,6 +1557,10 @@
             renderClients();
         });
 
+        $('login-form').addEventListener('submit', submitSignIn);
+        $('forgot-link').addEventListener('click', sendPasswordReset);
+        $('sign-out').addEventListener('click', signOut);
+
         document.addEventListener('click', handleClick);
         document.addEventListener('change', handleChange);
         document.addEventListener('keydown', handleKeydown);
@@ -1214,11 +1580,166 @@
 
         var initial = String(location.hash || '').replace('#', '');
         setView(VIEWS.indexOf(initial) !== -1 ? initial : 'overview');
-        renderAll();
+        startAuth();
     }
 
-    function addDrawerNote(form) {
-        if (!drawerClientId) return;
+    /* ---------- sign in, sign out, and load records ---------- */
+
+    async function submitSignIn(event) {
+        event.preventDefault();
+        var emailEl = $('ch-email');
+        var passEl = $('ch-password');
+        var email = emailEl ? emailEl.value.trim() : '';
+        var pass = passEl ? passEl.value : '';
+        if (!EMAIL_RE.test(email)) {
+            setLoginStatus('Type your email address.', 'error');
+            if (emailEl) emailEl.focus();
+            return;
+        }
+        if (!pass) {
+            setLoginStatus('Type your password.', 'error');
+            if (passEl) passEl.focus();
+            return;
+        }
+        setLoginBusy(true);
+        setLoginStatus('Signing in…');
+        try {
+            var fb = await loadFirebase();
+            await fb.authMod.signInWithEmailAndPassword(fb.auth, email, pass);
+            if (passEl) passEl.value = '';
+            setLoginStatus('');
+            /* onAuthStateChanged picks up the sign-in and loads the records. */
+        } catch (err) {
+            console.warn('Client Hub sign-in failed:', err && err.code);
+            setLoginStatus(friendlyAuthError(err), 'error');
+        } finally {
+            setLoginBusy(false);
+        }
+    }
+
+    async function sendPasswordReset() {
+        var emailEl = $('ch-email');
+        var email = emailEl ? emailEl.value.trim() : '';
+        if (!EMAIL_RE.test(email)) {
+            setLoginStatus('Type your email above first, then click Forgot your password.', 'error');
+            if (emailEl) emailEl.focus();
+            return;
+        }
+        setLoginStatus('Sending reset email…');
+        try {
+            var fb = await loadFirebase();
+            await fb.authMod.sendPasswordResetEmail(fb.auth, email);
+            setLoginStatus('If that email has an account, a reset link is on its way. Check your inbox and spam folder.', 'ok');
+        } catch (err) {
+            var code = err && err.code ? err.code : '';
+            if (code === 'auth/user-not-found' || code === 'auth/invalid-credential') {
+                setLoginStatus('If that email has an account, a reset link is on its way. Check your inbox and spam folder.', 'ok');
+            } else if (code === 'auth/invalid-email') {
+                setLoginStatus('Type a valid email address.', 'error');
+            } else if (code === 'auth/too-many-requests') {
+                setLoginStatus('Too many tries. Wait a few minutes and try again.', 'error');
+            } else if (code === 'auth/operation-not-allowed' || code === 'auth/configuration-not-found' || code === 'auth/unauthorized-domain') {
+                setLoginStatus('Password reset is not turned on yet. Email ' + HELPER_EMAIL + ' for help.', 'error');
+            } else {
+                setLoginStatus('Could not send the reset email. Check your internet connection and try again.', 'error');
+            }
+        }
+    }
+
+    function leaveApp() {
+        stopListener();
+        if ($('confirm-modal').open) $('confirm-modal').close();
+        confirmCb = null;
+        closeDrawer();
+        if ($('record-modal').open) $('record-modal').close();
+        editing = null;
+        currentUid = null;
+        saving = false;
+        data = emptyData();
+        setSyncChip('');
+    }
+
+    async function signOut() {
+        stopListener();
+        leaveApp();
+        try {
+            var fb = await loadFirebase();
+            await fb.authMod.signOut(fb.auth);
+        } catch (e) { /* ignore */ }
+        setLoginStatus('');
+        showView(loginView);
+    }
+
+    async function enterApp(user) {
+        stopListener();
+        if ($('confirm-modal').open) $('confirm-modal').close();
+        closeDrawer();
+        currentUid = user.uid;
+        data = emptyData();
+        editing = null;
+        saving = false;
+        setLoginStatus('');
+        showView(loadingView);
+
+        try {
+            var fb = await loadFirebase();
+            var colRef = fb.dbMod.collection(fb.db, CLOUD_ROOT, user.uid, CLOUD_RECORDS);
+            var snap = await fb.dbMod.getDocs(colRef);
+            var cloud = recordsFromSnapshot(snap);
+            var local = loadLocalData();
+
+            if (countRecords(cloud) === 0 && countRecords(local) > 0) {
+                /* First sign-in on this browser: move the records saved here into Firebase. */
+                await cloudWriteStore(local);
+                data = local;
+                clearLocalData();
+            } else {
+                data = cloud;
+            }
+
+            attachListener(fb, colRef, user.uid);
+            renderAll();
+            setSyncChip('');
+            showView(appView);
+        } catch (err) {
+            console.error('Client Hub load failed:', err);
+            stopListener();
+            currentUid = null;
+            data = emptyData();
+            var message = 'Could not load your records right now. Check your internet connection and try again.';
+            if (err && err.code === 'permission-denied') {
+                message = 'Signed in, but Firestore blocked your records. Add the clientHub rule in Firebase Console (Firestore → Rules), then sign in again.';
+            }
+            try {
+                var fb2 = await loadFirebase();
+                await fb2.authMod.signOut(fb2.auth);
+            } catch (e) { /* ignore */ }
+            setLoginStatus(message, 'error');
+            showView(loginView);
+        }
+    }
+
+    async function startAuth() {
+        showView(loadingView);
+        try {
+            var fb = await loadFirebase();
+            fb.authMod.onAuthStateChanged(fb.auth, function (user) {
+                if (user) {
+                    if (user.uid !== currentUid) enterApp(user);
+                } else {
+                    leaveApp();
+                    showView(loginView);
+                }
+            });
+        } catch (err) {
+            console.error('Client Hub could not start:', err);
+            setLoginStatus('Could not connect. Check your internet connection and try again.', 'error');
+            showView(loginView);
+        }
+    }
+
+    async function addDrawerNote(form) {
+        if (!drawerClientId || saving) return;
         var textEl = form.elements.text;
         var typeEl = form.elements.type;
         var text = String(textEl && textEl.value || '').trim();
@@ -1227,18 +1748,29 @@
             if (textEl) textEl.focus();
             return;
         }
-        data.notes.push({
+        var note = {
             id: makeId(),
             createdAt: new Date().toISOString(),
             clientId: drawerClientId,
             type: validChoice(NOTE_TYPES, typeEl ? typeEl.value : 'note', 'note'),
             text: text.slice(0, 4000)
-        });
-        if (save()) {
+        };
+        saving = true;
+        setSyncChip('Saving…');
+        try {
+            await cloudPut('note', note);
+            applyLocalRecord('note', note);
             renderAll();
+            finishSave(true);
             toast('Note added.');
+            var typeSelect = $('drawer-note-type');
+            if (typeSelect) typeSelect.value = note.type;
             var field = $('drawer-note-text');
             if (field) field.focus();
+        } catch (err) {
+            console.error('Client Hub note save failed:', err);
+            finishSave(false);
+            toast(syncErrorMessage(err), true);
         }
     }
 
