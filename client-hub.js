@@ -2633,7 +2633,6 @@
     function invoiceEmailText(inv, client) {
         var clientName = (client && client.name) || 'there';
         var to = (client && client.email) || '';
-        var status = inv.status === 'paid' ? 'Paid' : (isOverdue(inv) ? 'Overdue' : 'Unpaid');
         var lines = [
             'To: ' + to,
             'Subject: Invoice ' + (inv.number || '') + ' from Everglade Web Studio',
@@ -2647,7 +2646,6 @@
         ];
         if (isDateStr(inv.issued)) lines.push('Issued: ' + formatDate(inv.issued));
         if (isDateStr(inv.dueDate)) lines.push('Due: ' + formatDate(inv.dueDate));
-        lines.push('Status: ' + status);
         if (inv.notes) {
             lines.push('');
             lines.push('Notes: ' + inv.notes);
@@ -2656,8 +2654,6 @@
         lines.push('Payment: You pay by check, in full, once we agree on the project. You own the design and code after the final payment, and I hand over all files when the site goes live.');
         lines.push('');
         lines.push('Questions? Just reply to this email.');
-        lines.push('');
-        lines.push('Want to look at your website progress in real time? Sign in with your account on the main website to view progress on your website!');
         lines.push('');
         lines.push('Julian Kepner');
         lines.push('Founder, Everglade Web Studio');
@@ -2682,7 +2678,7 @@
         'https://juk3p.github.io/evergladewebstudio.io'
     ];
 
-    var EMAIL_PAYMENT = 'Payment: You pay by check, in full, once we agree on the project. I send an invoice by email with the exact amount. If you are not happy with the website, you can use a revision round or ask for a full refund. You own the design and code after the final payment, and I hand over all files when the site goes live. Here is the company address so you can mail the check: 5940 Augustine Drive.';
+    var EMAIL_PAYMENT = 'Payment: You pay by check, in full, once we agree on the project. I send an invoice by email with the exact amount. If you are not happy with the website, you can use a revision round or ask for a full refund. You own the design and code after the final payment, and I hand over all files when the site goes live.';
 
     function proposalEmailText(p, client) {
         var clientName = (client && client.name) || 'there';
@@ -2706,7 +2702,7 @@
         lines.push('');
         lines.push(EMAIL_PAYMENT);
         lines.push('');
-        lines.push('Next step: Reply to this email and confirm the proposal. Attached to this email is a questionnaire you can fill out on my website or by clicking the link below the signature. This is optional but recommened as it makes it easier for me to understand what you will want your website to look like.');
+        lines.push('Next step: Reply to this email and confirm the proposal. Then I will send the invoice and a short list of what I need from you to start.');
         lines.push('');
         lines.push('Questions? Just reply to this email.');
         lines.push('');
@@ -2732,18 +2728,17 @@
             '',
             'Hi ' + clientName + ',',
             '',
-            'Thanks for your time. Here is the final proposal for your website deal.',
+            'Thanks for your time. Here is a short update about your project.',
             '',
             'Project: ' + (deal.title || '—')
         ];
         if (Number(deal.value) > 0) lines.push('Value: ' + formatMoney(deal.value));
-        lines.push('Stage: ' + labelFor(STAGES, deal.stage, 'Lead'));
         if (deal.nextStep) lines.push('Next step: ' + deal.nextStep);
         if (isDateStr(deal.closeDate)) lines.push('Expected close: ' + formatDate(deal.closeDate));
         lines.push('');
         lines.push(EMAIL_PAYMENT);
         lines.push('');
-        lines.push('Next step: Reply to this email with any questions. Then I will send the invoice of you accept this final offer. Deals are final, if you wish to retract your acceptance, you may request a refund by emailing me.');
+        lines.push('Next step: Reply to this email with any questions. Then I will send the proposal and invoice.');
         lines.push('');
         lines.push('Questions? Just reply to this email.');
         lines.push('');
