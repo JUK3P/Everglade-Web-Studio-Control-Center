@@ -2649,6 +2649,10 @@
         lines.push('');
         lines.push('Payment: You pay by check, in full, once we agree on the project. You own the design and code after the final payment, and I hand over all files when the site goes live.');
         lines.push('');
+        lines.push('Client portal: Sign in at https://juk3p.github.io/evergladewebstudio.io/portal.html to see your invoices and project progress.');
+        lines.push('Password: [Password]');
+        lines.push('Do not share this password with anyone. Keep it private. Your sign-in shows only your own invoices and projects.');
+        lines.push('');
         lines.push('Questions? Just reply to this email.');
         lines.push('');
         lines.push('Julian Kepner');
