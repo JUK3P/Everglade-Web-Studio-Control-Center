@@ -1,6 +1,6 @@
 # iCloud Mail relay
 
-Client Hub shows emails from a client. Gmail and Outlook work in the browser.
+Client Hub shows emails from a client. Outlook works in the browser.
 Apple does not let a web page read iCloud Mail. This small Cloudflare Worker
 reads iCloud Mail for you and sends back only the email headers (from, subject,
 date). It does not store your password. Your iCloud email and app-specific
