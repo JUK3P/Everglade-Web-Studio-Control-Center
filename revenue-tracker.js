@@ -478,7 +478,7 @@ async function saveToCloud(nextGoals) {
     await fb.dbMod.setDoc(ref, {
         goals: nextGoals,
         updatedAt: fb.dbMod.serverTimestamp()
-    });
+    }, { merge: true });
 }
 
 /* ---------- live updates ---------- */
@@ -947,7 +947,7 @@ async function enterApp(user) {
             await fb.dbMod.setDoc(ref, {
                 goals: localGoals,
                 updatedAt: fb.dbMod.serverTimestamp()
-            });
+            }, { merge: true });
             goals = localGoals;
             try { localStorage.removeItem(OLD_STORAGE_KEY); } catch (e) { /* ignore */ }
         } else {

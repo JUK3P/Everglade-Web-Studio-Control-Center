@@ -30,6 +30,7 @@
     var GMAIL_TOKEN_KEY = 'ews-gmail-token';
     var GMAIL_API = 'https://gmail.googleapis.com/gmail/v1/users/me';
     var GMAIL_MAX = 8;
+    var REVENUE_ROOT = 'revenue';
 
     var STAGES = [
         { id: 'lead', label: 'Lead' },
@@ -628,10 +629,123 @@
             renderAll();
             finishSave(true);
             toast("Imported from Invoice Generator: " + plan.created + " new, " + plan.updated + " updated.");
+            runRevenueSync(true);
         } catch (err) {
             console.error("Client Hub invoice import failed:", err);
             finishSave(false);
             toast(syncErrorMessage(err), true);
+        }
+    }
+
+    /* ---------- Revenue Tracker sync: paid invoices go to the oldest goal ---------- */
+
+    function revenueCreditAmounts(raw) {
+        var map = {};
+        if (!raw || typeof raw !== 'object') return map;
+        Object.keys(raw).forEach(function (key) {
+            if (key.indexOf('i_') !== 0) return;
+            var value = Number(raw[key]);
+            if (isFinite(value) && value > 0) map[key.slice(2)] = Math.round(value * 100) / 100;
+        });
+        return map;
+    }
+
+    function paidInvoiceAmounts() {
+        var map = {};
+        data.invoices.forEach(function (inv) {
+            if (inv.status !== 'paid') return;
+            var amount = Math.round((Number(inv.amount) || 0) * 100) / 100;
+            if (amount > 0) map[inv.id] = amount;
+        });
+        return map;
+    }
+
+    async function syncRevenueTracker() {
+        var res = { changed: false, added: 0, removed: 0, goalName: '', noGoal: false };
+        if (!currentUid) return res;
+        var fb = await loadFirebase();
+        var dbMod = fb.dbMod;
+        if (typeof dbMod.runTransaction !== 'function') return res;
+        var ref = dbMod.doc(fb.db, REVENUE_ROOT, currentUid);
+        await dbMod.runTransaction(fb.db, async function (tx) {
+            res.changed = false;
+            res.added = 0;
+            res.removed = 0;
+            res.goalName = '';
+            res.noGoal = false;
+            var snap = await tx.get(ref);
+            var docData = (snap && typeof snap.exists === 'function' && snap.exists() && typeof snap.data === 'function') ? (snap.data() || {}) : {};
+            var credited = revenueCreditAmounts(docData.clientHubCredits);
+            var wanted = paidInvoiceAmounts();
+            var nextCredits = {};
+            var ids = {};
+            var add = 0;
+            var remove = 0;
+            Object.keys(wanted).forEach(function (id) { ids[id] = true; });
+            Object.keys(credited).forEach(function (id) { ids[id] = true; });
+            Object.keys(ids).forEach(function (id) {
+                var want = wanted[id] || 0;
+                var had = credited[id] || 0;
+                var diff = Math.round((want - had) * 100) / 100;
+                if (diff > 0) add += diff;
+                else if (diff < 0) remove += -diff;
+                if (want > 0) nextCredits['i_' + id] = want;
+            });
+            add = Math.round(add * 100) / 100;
+            remove = Math.round(remove * 100) / 100;
+            if (!add && !remove) return;
+
+            var goals = Array.isArray(docData.goals) ? docData.goals.filter(function (g) {
+                return g && typeof g === 'object';
+            }).map(function (g) { return Object.assign({}, g); }) : [];
+            if (!goals.length) {
+                res.noGoal = true;
+                return;
+            }
+
+            var oldest = goals[0];
+            var saved = Math.round((Number(oldest.saved) || 0) * 100) / 100;
+            var nextSaved = Math.round((saved + add - remove) * 100) / 100;
+            if (nextSaved < 0) nextSaved = 0;
+            var delta = Math.round((nextSaved - saved) * 100) / 100;
+            oldest.saved = nextSaved;
+            goals[0] = oldest;
+
+            tx.set(ref, {
+                goals: goals,
+                clientHubCredits: nextCredits,
+                updatedAt: dbMod.serverTimestamp()
+            });
+            res.goalName = String(oldest.name || 'Goal');
+            res.added = delta > 0 ? delta : 0;
+            res.removed = delta < 0 ? -delta : 0;
+            res.changed = delta !== 0;
+        });
+        return res;
+    }
+
+    async function runRevenueSync(showToast) {
+        try {
+            var res = await syncRevenueTracker();
+            if (!res || !showToast) return res;
+            if (res.changed) {
+                if (res.added > 0 && res.removed > 0) {
+                    toast('Revenue Tracker goal “' + res.goalName + '” updated. Added ' + formatMoney(res.added) + ' and removed ' + formatMoney(res.removed) + '.');
+                } else if (res.added > 0) {
+                    toast('Added ' + formatMoney(res.added) + ' to Revenue Tracker goal “' + res.goalName + '”.');
+                } else if (res.removed > 0) {
+                    toast('Removed ' + formatMoney(res.removed) + ' from Revenue Tracker goal “' + res.goalName + '”.');
+                }
+            } else if (res.noGoal) {
+                toast('No goal in Revenue Tracker yet. Add a goal there to track paid invoices.');
+            }
+            return res;
+        } catch (err) {
+            console.warn('Revenue Tracker sync failed:', err && (err.code || err.message));
+            if (showToast) {
+                toast('Saved in Client Hub, but Revenue Tracker did not update. Check your internet connection and try again.', true);
+            }
+            return null;
         }
     }
 
@@ -1823,6 +1937,7 @@
             renderAll();
             finishSave(true);
             toast(capitalize(noun) + (wasNew ? ' added.' : ' updated.'));
+            if (type === 'invoice') runRevenueSync(true);
         } catch (err) {
             console.error('Client Hub save failed:', err);
             errEl.textContent = syncErrorMessage(err);
@@ -1918,6 +2033,7 @@
             renderAll();
             finishSave(true);
             toast(capitalize(info.noun) + ' deleted.');
+            if (type === 'invoice' || type === 'client') runRevenueSync(true);
         } catch (err) {
             console.error('Client Hub delete failed:', err);
             finishSave(false);
@@ -1960,6 +2076,7 @@
             renderAll();
             finishSave(true);
             toast(inv.number + ' marked as paid.');
+            runRevenueSync(true);
         } catch (err) {
             console.error('Client Hub mark paid failed:', err);
             finishSave(false);
@@ -2011,6 +2128,7 @@
                         renderAll();
                         finishSave(true);
                         toast('Backup imported.');
+                        runRevenueSync(true);
                     }).catch(function (err) {
                         console.error('Client Hub import failed:', err);
                         finishSave(false);
@@ -2232,6 +2350,7 @@
             writeHandoff();
             setSyncChip('');
             showView(appView);
+            runRevenueSync(true);
         } catch (err) {
             console.error('Client Hub load failed:', err);
             stopListener();
