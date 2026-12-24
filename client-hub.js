@@ -720,9 +720,29 @@
             oldest.saved = nextSaved;
             goals[0] = oldest;
 
+            /* Keep the money history that Revenue Tracker uses for its chart. */
+            var stamp = new Date().toISOString();
+            var hadLog = Array.isArray(docData.savingsLog);
+            var savingsLog = hadLog ? docData.savingsLog.filter(function (entry) {
+                return entry && typeof entry === 'object';
+            }).map(function (entry) {
+                return { at: String(entry.at || ''), delta: Number(entry.delta) || 0 };
+            }) : [];
+            if (!hadLog) {
+                var priorSaved = 0;
+                goals.forEach(function (g, index) {
+                    if (index === 0) return;
+                    priorSaved += Math.round((Number(g.saved) || 0) * 100) / 100;
+                });
+                priorSaved = Math.round((priorSaved + saved) * 100) / 100;
+                if (priorSaved > 0) savingsLog.push({ at: stamp, delta: priorSaved });
+            }
+            if (delta !== 0) savingsLog.push({ at: stamp, delta: delta });
+
             tx.set(ref, {
                 goals: goals,
                 clientHubCredits: nextCredits,
+                savingsLog: savingsLog,
                 updatedAt: dbMod.serverTimestamp()
             });
             res.goalName = String(oldest.name || 'Goal');

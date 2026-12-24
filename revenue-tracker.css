@@ -223,6 +223,177 @@
     outline: none;
 }
 
+/* SAVINGS CHART */
+
+.rt-savings {
+    padding: 22px;
+    margin-bottom: 30px;
+    background: linear-gradient(160deg, rgba(19, 29, 23, 0.92), rgba(10, 16, 12, 0.96));
+    border: 1px solid var(--border);
+    border-radius: 18px;
+    animation: rise 0.7s 0.06s cubic-bezier(0.2, 0.7, 0.2, 1) both;
+}
+
+.rt-savings-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 15px;
+    margin-bottom: 18px;
+}
+
+.rt-section-label {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    color: var(--green-light);
+    font-size: 10px;
+    letter-spacing: 2px;
+    font-weight: 700;
+    margin-bottom: 8px;
+}
+
+.rt-section-label::before {
+    content: "";
+    width: 22px;
+    height: 1px;
+    background: linear-gradient(90deg, transparent, var(--green));
+}
+
+.rt-savings-head h2 {
+    font-family: var(--font-display);
+    font-size: 20px;
+    font-weight: 700;
+    letter-spacing: -0.2px;
+}
+
+.rt-savings-head > span {
+    color: var(--gray);
+    font-size: 11.5px;
+    white-space: nowrap;
+}
+
+.rt-chart {
+    min-height: 190px;
+}
+
+.rt-chart > p {
+    padding: 14px 0;
+    color: var(--gray);
+    font-size: 13px;
+}
+
+.rt-line-plot {
+    position: relative;
+    height: 190px;
+    margin: 4px 10px 0;
+}
+
+.rt-line-grid {
+    position: absolute;
+    left: 0;
+    right: 0;
+    height: 1px;
+    background: rgba(52, 211, 153, 0.16);
+    pointer-events: none;
+}
+
+.rt-line-svg {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    overflow: visible;
+    pointer-events: none;
+}
+
+.rt-line-area {
+    fill: rgba(52, 211, 153, 0.12);
+    stroke: none;
+}
+
+.rt-line-path {
+    fill: none;
+    stroke: var(--green-light);
+    stroke-width: 2.5;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    vector-effect: non-scaling-stroke;
+    filter: drop-shadow(0 0 6px rgba(16, 185, 129, 0.45));
+}
+
+.rt-line-point {
+    position: absolute;
+    width: 9px;
+    height: 9px;
+    border-radius: 50%;
+    background: var(--green-light);
+    box-shadow: 0 0 0 3px rgba(16, 185, 129, 0.18), 0 0 10px rgba(16, 185, 129, 0.55);
+    transform: translate(-50%, 50%);
+}
+
+.rt-line-point.is-zero {
+    background: #4B5A51;
+    box-shadow: 0 0 0 3px rgba(75, 90, 81, 0.18);
+}
+
+.rt-line-val {
+    position: absolute;
+    left: 50%;
+    bottom: 13px;
+    transform: translateX(-50%);
+    color: var(--green-light);
+    font-family: var(--font-display);
+    font-size: 12px;
+    font-weight: 700;
+    white-space: nowrap;
+}
+
+.rt-line-point.is-zero .rt-line-val {
+    color: var(--gray);
+}
+
+.rt-line-axis {
+    display: grid;
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+    gap: 2px;
+    margin: 12px 10px 0;
+}
+
+.rt-line-xlabel {
+    color: var(--gray);
+    font-size: 11px;
+    font-weight: 600;
+    line-height: 1.35;
+    text-align: center;
+    overflow-wrap: normal;
+}
+
+@media (max-width: 640px) {
+    .rt-savings {
+        padding: 20px;
+        border-radius: 16px;
+        margin-bottom: 24px;
+    }
+
+    .rt-line-plot {
+        height: 160px;
+        margin: 4px 0 0;
+    }
+
+    .rt-line-axis {
+        margin: 10px 0 0;
+    }
+
+    .rt-line-xlabel {
+        font-size: 9.5px;
+    }
+
+    .rt-line-val {
+        font-size: 11px;
+    }
+}
+
 /* ADD FORM */
 
 .rt-add {

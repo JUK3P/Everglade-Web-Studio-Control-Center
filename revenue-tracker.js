@@ -34,6 +34,7 @@ const emptyEl = $("goals-empty");
 const countEl = $("goal-count");
 const totalEl = $("goal-total");
 const savedTotalEl = $("goal-saved-total");
+const savingsChartEl = $("savings-chart");
 const formEl = $("goal-form");
 const nameInput = $("goal-name");
 const amountInput = $("goal-amount");
@@ -77,6 +78,7 @@ let warnReturnFocus = null;
 let moneyMode = "add";
 let moneyGoalId = null;
 let moneyReturnFocus = null;
+let savingsLog = [];
 
 /* ---------- small helpers ---------- */
 
@@ -257,6 +259,118 @@ function renderSummary() {
     }
 }
 
+/* ---------- savings chart ---------- */
+
+function normalizeSavingsLog(raw) {
+    if (!Array.isArray(raw)) return [];
+    const out = [];
+    raw.forEach((item) => {
+        if (!item || typeof item !== "object") return;
+        const at = new Date(String(item.at || ""));
+        const delta = Number(item.delta);
+        if (isNaN(at.getTime()) || !isFinite(delta)) return;
+        out.push({ at: at.toISOString(), delta: Math.round(delta * 100) / 100 });
+    });
+    return out;
+}
+
+function logFromDoc(data) {
+    return data && Array.isArray(data.savingsLog) ? normalizeSavingsLog(data.savingsLog) : null;
+}
+
+function sameSavingsLog(a, b) {
+    if (a.length !== b.length) return false;
+    for (let i = 0; i < a.length; i++) {
+        if (a[i].at !== b[i].at || a[i].delta !== b[i].delta) return false;
+    }
+    return true;
+}
+
+function totalSaved(list) {
+    return Math.round(list.reduce((sum, goal) => sum + goal.saved, 0) * 100) / 100;
+}
+
+function monthlySavings() {
+    const now = new Date();
+    const months = [];
+    for (let i = 5; i >= 0; i--) {
+        const start = new Date(now.getFullYear(), now.getMonth() - i, 1);
+        const end = new Date(now.getFullYear(), now.getMonth() - i + 1, 1);
+        months.push({
+            start: start.getTime(),
+            end: end.getTime(),
+            label: start.toLocaleDateString("en-US", { month: "short" }),
+            total: 0
+        });
+    }
+
+    const entries = savingsLog
+        .map((item) => ({ time: new Date(item.at).getTime(), delta: item.delta }))
+        .filter((item) => isFinite(item.time))
+        .sort((a, b) => a.time - b.time);
+
+    let balance = 0;
+    const first = months[0].start;
+    entries.forEach((item) => {
+        if (item.time < first) balance += item.delta;
+    });
+    months.forEach((month) => {
+        entries.forEach((item) => {
+            if (item.time >= month.start && item.time < month.end) balance += item.delta;
+        });
+        month.total = Math.max(0, Math.round(balance * 100) / 100);
+    });
+
+    return months;
+}
+
+function renderSavingsChart() {
+    if (!savingsChartEl) return;
+
+    if (goals.length === 0) {
+        savingsChartEl.innerHTML = "<p>Saved money data will appear here.</p>";
+        return;
+    }
+
+    const months = monthlySavings();
+    const values = months.map((month) => month.total);
+    const max = Math.max.apply(null, values.concat([1]));
+    const count = months.length;
+    const round = (n) => Math.round(n * 100) / 100;
+    const xPct = (i) => ((i + 0.5) / count) * 100;
+    const yPct = (v) => 8 + (v / max) * 72;
+
+    const linePoints = values.map((v, i) => round(xPct(i)) + "," + round(100 - yPct(v))).join(" ");
+    const baseline = round(100 - yPct(0));
+    const hasValue = values.some((v) => v > 0);
+    const areaPoints = hasValue
+        ? round(xPct(0)) + "," + baseline + " " + linePoints + " " + round(xPct(count - 1)) + "," + baseline
+        : "";
+    const aria = "Saved money over the last 6 months: " +
+        months.map((month, i) => month.label + " " + formatMoney(values[i])).join(", ");
+
+    let html = '<div class="rt-line-chart">' +
+        '<div class="rt-line-plot" role="img" aria-label="' + aria + '">' +
+        '<span class="rt-line-grid" style="bottom:' + baseline + '%" aria-hidden="true"></span>' +
+        '<svg class="rt-line-svg" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">' +
+        (areaPoints ? '<polygon class="rt-line-area" points="' + areaPoints + '"/>' : "") +
+        '<polyline class="rt-line-path" points="' + linePoints + '"/>' +
+        "</svg>";
+
+    months.forEach((month, i) => {
+        html += '<span class="rt-line-point' + (values[i] === 0 ? " is-zero" : "") + '" style="left:' + round(xPct(i)) + '%;bottom:' + round(yPct(values[i])) + '%" aria-hidden="true">' +
+            '<span class="rt-line-val">' + formatMoney(values[i]) + "</span></span>";
+    });
+
+    html += '</div><div class="rt-line-axis">';
+    months.forEach((month) => {
+        html += '<span class="rt-line-xlabel">' + month.label + "</span>";
+    });
+    html += "</div></div>";
+
+    savingsChartEl.innerHTML = html;
+}
+
 function render() {
     listEl.textContent = "";
     emptyEl.hidden = goals.length > 0;
@@ -266,6 +380,7 @@ function render() {
     });
 
     renderSummary();
+    renderSavingsChart();
 }
 
 function progressPercent(goal) {
@@ -475,10 +590,15 @@ async function saveToCloud(nextGoals) {
     const fb = await loadFirebase();
     if (!currentUid) throw new Error("not-signed-in");
     const ref = fb.dbMod.doc(fb.db, COLLECTION, currentUid);
-    await fb.dbMod.setDoc(ref, {
+    const delta = Math.round((totalSaved(nextGoals) - totalSaved(goals)) * 100) / 100;
+    const entry = delta !== 0 ? { at: new Date().toISOString(), delta } : null;
+    const payload = {
         goals: nextGoals,
         updatedAt: fb.dbMod.serverTimestamp()
-    }, { merge: true });
+    };
+    if (entry) payload.savingsLog = fb.dbMod.arrayUnion(entry);
+    await fb.dbMod.setDoc(ref, payload, { merge: true });
+    if (entry) savingsLog = savingsLog.concat([entry]);
 }
 
 /* ---------- live updates ---------- */
@@ -494,7 +614,7 @@ function endSave() {
     saving = false;
     const queued = queuedCloudGoals;
     queuedCloudGoals = null;
-    if (queued) applyIncomingGoals(queued);
+    if (queued) applyIncomingGoals(queued.goals, queued.log);
 }
 
 function captureEditDraft() {
@@ -526,10 +646,12 @@ function restoreEditDraft(draft) {
     else if (draft.focus === "amount" && amountField) amountField.focus();
 }
 
-function applyIncomingGoals(cloudGoals) {
-    if (sameGoals(cloudGoals, goals)) return;
+function applyIncomingGoals(cloudGoals, cloudLog) {
+    const nextLog = cloudLog || savingsLog;
+    if (sameGoals(cloudGoals, goals) && sameSavingsLog(nextLog, savingsLog)) return;
     const draft = captureEditDraft();
     goals = cloudGoals;
+    savingsLog = nextLog;
     if (editingId && !goals.some((goal) => goal.id === editingId)) editingId = null;
     syncDeleteModal();
     syncSavedWarning();
@@ -545,12 +667,14 @@ function attachGoalsListener(fb, ref, uid) {
             if (currentUid !== uid) return;
             /* Skip the local echo of our own save. The save shows it already. */
             if (snap.metadata && snap.metadata.hasPendingWrites) return;
-            const cloudGoals = snap.exists() ? normalizeGoals(snap.data().goals) : [];
+            const snapData = snap.exists() ? snap.data() : {};
+            const cloudGoals = normalizeGoals(snapData.goals);
+            const cloudLog = logFromDoc(snapData);
             if (saving) {
-                queuedCloudGoals = cloudGoals;
+                queuedCloudGoals = { goals: cloudGoals, log: cloudLog };
                 return;
             }
-            applyIncomingGoals(cloudGoals);
+            applyIncomingGoals(cloudGoals, cloudLog);
         },
         (err) => {
             if (currentUid !== uid) return;
@@ -929,6 +1053,7 @@ async function enterApp(user) {
     closeMoneyModal(false);
     currentUid = user.uid;
     goals = [];
+    savingsLog = [];
     editingId = null;
     showError(errorEl, "");
     showError(listErrorEl, "");
@@ -939,19 +1064,34 @@ async function enterApp(user) {
         const fb = await loadFirebase();
         const ref = fb.dbMod.doc(fb.db, COLLECTION, user.uid);
         const snap = await fb.dbMod.getDoc(ref);
-        const cloudGoals = snap.exists() ? normalizeGoals(snap.data().goals) : [];
+        const docData = snap.exists() ? snap.data() : {};
+        const cloudGoals = normalizeGoals(docData.goals);
         const localGoals = loadLocalGoals();
+        savingsLog = logFromDoc(docData) || [];
 
         if (cloudGoals.length === 0 && localGoals.length > 0) {
             /* First sign-in on this browser: move saved browser goals into Firebase. */
+            const seedSaved = totalSaved(localGoals);
+            const seedLog = seedSaved > 0 ? [{ at: new Date().toISOString(), delta: seedSaved }] : [];
             await fb.dbMod.setDoc(ref, {
                 goals: localGoals,
+                savingsLog: seedLog,
                 updatedAt: fb.dbMod.serverTimestamp()
             }, { merge: true });
             goals = localGoals;
+            savingsLog = seedLog;
             try { localStorage.removeItem(OLD_STORAGE_KEY); } catch (e) { /* ignore */ }
         } else {
             goals = cloudGoals;
+            if (snap.exists() && !Array.isArray(docData.savingsLog)) {
+                /* Older records have no money history. Start it with the money saved today. */
+                const savedNow = totalSaved(goals);
+                const seedLog = savedNow > 0 ? [{ at: new Date().toISOString(), delta: savedNow }] : [];
+                try {
+                    await fb.dbMod.setDoc(ref, { savingsLog: seedLog }, { merge: true });
+                } catch (e) { /* the chart still shows the money saved today */ }
+                savingsLog = seedLog;
+            }
         }
 
         attachGoalsListener(fb, ref, user.uid);
@@ -1047,6 +1187,7 @@ if (signOutBtn) {
         closeMoneyModal(false);
         currentUid = null;
         goals = [];
+        savingsLog = [];
         editingId = null;
         try {
             const fb = await loadFirebase();
@@ -1166,6 +1307,7 @@ if (moneyCancelBtn) moneyCancelBtn.addEventListener("click", () => { if (!saving
                 closeMoneyModal(false);
                 currentUid = null;
                 goals = [];
+                savingsLog = [];
                 editingId = null;
                 showView(loginView);
             }

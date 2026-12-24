@@ -17,7 +17,7 @@
     <link rel="apple-touch-icon" href="https://juk3p.github.io/evergladewebstudio.io/apple-touch-icon.png">
 
     <link rel="stylesheet" href="style.css">
-    <link rel="stylesheet" href="revenue-tracker.css?v=5">
+    <link rel="stylesheet" href="revenue-tracker.css?v=6">
 </head>
 
 <body>
@@ -126,6 +126,20 @@
                         <button type="button" class="sign-out-btn" id="sign-out">Sign Out</button>
                     </div>
                 </div>
+
+                <section class="rt-savings" aria-labelledby="savings-title">
+                    <div class="rt-savings-head">
+                        <div>
+                            <p class="rt-section-label">FINANCIAL PERFORMANCE</p>
+                            <h2 id="savings-title">Saved Money</h2>
+                        </div>
+                        <span>Last 6 Months</span>
+                    </div>
+
+                    <div id="savings-chart" class="rt-chart">
+                        <p>Saved money data will appear here.</p>
+                    </div>
+                </section>
 
                 <section class="rt-add" aria-labelledby="add-title">
                     <h2 id="add-title">Add a goal</h2>
@@ -292,7 +306,7 @@
         </div>
     </dialog>
 
-    <script type="module" src="revenue-tracker.js?v=6"></script>
+    <script type="module" src="revenue-tracker.js?v=7"></script>
 
 </body>
 </html>
