@@ -1215,6 +1215,7 @@
                 '<div class="ch-row-side">' +
                 '<span class="ch-amount' + amountClass + '">' + esc(formatMoney(inv.amount)) + '</span>' +
                 '<span class="ch-chip ' + invoiceChipClass(inv) + '">' + esc(statusLabel) + '</span>' +
+                '<button type="button" class="ch-icon-btn" data-action="copy-invoice-email" data-id="' + esc(inv.id) + '">Copy email</button>' +
                 (inv.status === 'sent' ? '<button type="button" class="ch-icon-btn" data-action="invoice-paid" data-id="' + esc(inv.id) + '">Mark paid</button>' : '') +
                 '<button type="button" class="ch-icon-btn" data-action="edit" data-type="invoice" data-id="' + esc(inv.id) + '">Edit</button>' +
                 '<button type="button" class="ch-icon-btn danger" data-action="delete" data-type="invoice" data-id="' + esc(inv.id) + '">Delete</button>' +
@@ -1523,7 +1524,8 @@
                 html += '<div class="ch-mini">' +
                     '<div class="ch-mini-body is-click" data-action="edit" data-type="invoice" data-id="' + esc(inv.id) + '">' +
                     '<strong>' + esc(inv.number) + '</strong><small>' + esc(bits.join(' · ')) + '</small></div>' +
-                    '<span class="ch-mini-val">' + esc(formatMoney(inv.amount)) + '</span></div>';
+                    '<span class="ch-mini-val">' + esc(formatMoney(inv.amount)) + '</span>' +
+                    '<button type="button" class="ch-mini-btn" data-action="copy-invoice-email" data-id="' + esc(inv.id) + '">Copy email</button></div>';
             });
         }
         html += '</div></div>';
@@ -2801,6 +2803,75 @@
         }
     }
 
+    /* ---------- copy email template for an invoice ---------- */
+
+    async function copyTextToClipboard(text) {
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+            try {
+                await navigator.clipboard.writeText(text);
+                return true;
+            } catch (e) { /* fall through */ }
+        }
+        try {
+            var area = document.createElement('textarea');
+            area.value = text;
+            area.setAttribute('readonly', '');
+            area.style.position = 'fixed';
+            area.style.top = '-9999px';
+            area.style.opacity = '0';
+            document.body.appendChild(area);
+            area.select();
+            var copied = document.execCommand('copy');
+            document.body.removeChild(area);
+            return copied;
+        } catch (e2) {
+            return false;
+        }
+    }
+
+    function invoiceEmailText(inv, client) {
+        var clientName = (client && client.name) || 'there';
+        var to = (client && client.email) || '';
+        var status = inv.status === 'paid' ? 'Paid' : (isOverdue(inv) ? 'Overdue' : 'Unpaid');
+        var lines = [
+            'To: ' + to,
+            'Subject: Invoice ' + (inv.number || '') + ' from Everglade Web Studio',
+            '',
+            'Hi ' + clientName + ',',
+            '',
+            'Here is your invoice from Everglade Web Studio.',
+            '',
+            'Invoice: ' + (inv.number || '—'),
+            'Amount: ' + formatMoney(inv.amount)
+        ];
+        if (isDateStr(inv.issued)) lines.push('Issued: ' + formatDate(inv.issued));
+        if (isDateStr(inv.dueDate)) lines.push('Due: ' + formatDate(inv.dueDate));
+        lines.push('Status: ' + status);
+        if (inv.notes) {
+            lines.push('');
+            lines.push('Notes: ' + inv.notes);
+        }
+        lines.push('');
+        lines.push('Payment: You pay by check, in full, once we agree on the project. You own the design and code after the final payment, and I hand over all files when the site goes live.');
+        lines.push('');
+        lines.push('Questions? Just reply to this email.');
+        lines.push('');
+        lines.push('Julian Kepner');
+        lines.push('Founder, Everglade Web Studio');
+        lines.push('julian.kepner@icloud.com');
+        lines.push('https://juk3p.github.io/evergladewebstudio.io');
+        return lines.join('\n');
+    }
+
+    async function copyInvoiceEmail(id) {
+        var inv = findRec('invoice', id);
+        if (!inv) return;
+        var client = clientById(inv.clientId);
+        var copied = await copyTextToClipboard(invoiceEmailText(inv, client));
+        if (copied) toast('Email template copied.');
+        else toast('Could not copy the email template. Try again.', true);
+    }
+
     async function markInvoicePaid(id) {
         var inv = findRec('invoice', id);
         if (!inv || inv.status === 'paid' || saving) return;
@@ -3200,6 +3271,8 @@
             openDrawer(id);
         } else if (action === 'invoice-paid') {
             markInvoicePaid(id);
+        } else if (action === 'copy-invoice-email') {
+            copyInvoiceEmail(id);
         } else if (action === 'import-ig') {
             startIgImport();
         } else if (action === 'gmail-connect') {
