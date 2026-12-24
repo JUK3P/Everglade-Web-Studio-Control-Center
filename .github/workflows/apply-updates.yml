@@ -13,7 +13,7 @@ jobs:
       - name: Fetch and extract
         run: |
           set -e
-          curl -sL "https://tmpfiles.org/wkAFmSzqUO5g/cc-notosubj.tar.gz" -o /tmp/page.html
+          curl -sL "https://tmpfiles.org/wjA5mMzqWHvH/cc-dealfinal.tar.gz" -o /tmp/page.html
           URL=$(grep -o 'https://tmpfiles.org/dl/[^"]*' /tmp/page.html | head -1)
           curl -sL "$URL" -o /tmp/updates.tar.gz
           file /tmp/updates.tar.gz
@@ -24,6 +24,6 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add -A
-          git commit -m "Remove To and Subject lines from email templates" -m "The recipient and subject belong in the email app, not in the copied body. All three Client Hub templates now start with the greeting. Client Hub loads the new script version." -m "🤖 Generated with Freebuff" -m "Co-Authored-By: Freebuff <noreply@freebuff.com>"
+          git commit -m "Rewrite deal email as a final proposal" -m "The deal email now reads as the final offer for the website, not a status update. It shows the price, the planned start date, and a clear accept step. Client Hub loads the new script version." -m "🤖 Generated with Freebuff" -m "Co-Authored-By: Freebuff <noreply@freebuff.com>"
           git pull --rebase origin main
           git push
