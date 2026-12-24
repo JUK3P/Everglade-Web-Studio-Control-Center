@@ -2647,7 +2647,7 @@
             lines.push('Notes: ' + inv.notes);
         }
         lines.push('');
-        lines.push('Payment: You pay by check, in full, once we agree on the project. You own the design and code after the final payment, and I hand over all files when the site goes live.');
+        lines.push('Payment: You pay by check, in full, once we agree on the project. You own the design and code after the final payment, and I hand over all files when the site goes live. Here is the company address so you can mail the check to me: 5940 Augustine Drive.');
         lines.push('');
         lines.push('Questions? Just reply to this email.');
         lines.push('');
@@ -2694,7 +2694,7 @@
         lines.push('');
         lines.push(EMAIL_PAYMENT);
         lines.push('');
-        lines.push('Next step: Reply to this email and confirm the proposal. Then I will send the invoice and a short list of what I need from you to start.');
+        lines.push('Next step: Reply to this email and confirm the proposal. Then I will send the final deal if you accept the this proposal. If you decline this proposal, I can write you a new one or you can email me exactly what package and service(s) you want for your website.');
         lines.push('');
         lines.push('Questions? Just reply to this email.');
         lines.push('');
@@ -2716,7 +2716,7 @@
         var lines = [
             'Hi ' + clientName + ',',
             '',
-            'Thanks for your time. Here is the final proposal for your new website.',
+            'Thanks for your time. Here is the final deal for your new website.',
             '',
             'Project: ' + (deal.title || '—')
         ];
