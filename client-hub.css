@@ -1599,7 +1599,25 @@ body.ch-drawer-open {
     to { opacity: 1; transform: translateX(0); }
 }
 
-/* GMAIL: EMAILS FROM THIS CLIENT */
+/* MAIL: EMAILS FROM THIS CLIENT (GMAIL, OUTLOOK, ICLOUD) */
+
+.ch-mail-provider + .ch-mail-provider {
+    margin-top: 18px;
+    padding-top: 16px;
+    border-top: 1px solid var(--border);
+}
+
+.ch-mail-provider h4 {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin: 0 0 9px;
+    color: var(--white);
+    font-family: var(--font-display);
+    font-size: 12.5px;
+    font-weight: 700;
+    letter-spacing: 0.2px;
+}
 
 .ch-mail-actions {
     display: flex;

@@ -30,6 +30,21 @@
     var GMAIL_TOKEN_KEY = 'ews-gmail-token';
     var GMAIL_API = 'https://gmail.googleapis.com/gmail/v1/users/me';
     var GMAIL_MAX = 8;
+    /* Microsoft (Outlook) app registration: Application (client) ID. Leave empty to paste it inside Client Hub. */
+    var OUTLOOK_CLIENT_ID = '';
+    var OUTLOOK_CLIENT_KEY = 'ews-outlook-client-id';
+    var OUTLOOK_TOKEN_KEY = 'ews-outlook-token';
+    var OUTLOOK_PENDING_KEY = 'ews-outlook-pending';
+    var OUTLOOK_RETURN_KEY = 'ews-outlook-return';
+    var OUTLOOK_AUTH = 'https://login.microsoftonline.com/common/oauth2/v2.0/authorize';
+    var OUTLOOK_TOKEN = 'https://login.microsoftonline.com/common/oauth2/v2.0/token';
+    var OUTLOOK_API = 'https://graph.microsoft.com/v1.0/me/messages';
+    var OUTLOOK_SCOPE = 'openid profile Mail.Read';
+    var OUTLOOK_MAX = 8;
+    /* iCloud Mail relay (Cloudflare Worker in control-center/mail-relay). Leave empty to paste it inside Client Hub. */
+    var ICLOUD_RELAY_URL = '';
+    var ICLOUD_RELAY_KEY = 'ews-icloud-relay';
+    var ICLOUD_LOGIN_KEY = 'ews-icloud-login';
     var REVENUE_ROOT = 'revenue';
 
     var STAGES = [
@@ -99,6 +114,10 @@
     var appView = $('app-view');
     var gmailState = gmailEmpty('', 'idle');
     var gmailReqId = 0;
+    var outlookState = gmailEmpty('', 'idle');
+    var outlookReqId = 0;
+    var icloudState = gmailEmpty('', 'idle');
+    var icloudReqId = 0;
     var gisPromise = null;
 
     /* ---------- helpers ---------- */
@@ -1373,20 +1392,38 @@
         drawerClientId = id;
         drawerReturnFocus = document.activeElement;
         var cEmail = client.email || '';
-        var sameMail = gmailState.email && gmailState.email.toLowerCase() === cEmail.toLowerCase();
-        var autoLoad = !!cEmail && !sameMail && !!getGmailToken();
-        if (cEmail && !sameMail) gmailState = gmailEmpty(cEmail, autoLoad ? 'loading' : 'idle');
+        var gmailAuto = false;
+        var outlookAuto = false;
+        var icloudAuto = false;
+        if (cEmail) {
+            if (!mailStateMatches(gmailState, cEmail)) {
+                gmailAuto = !!getGmailToken();
+                gmailState = gmailEmpty(cEmail, gmailAuto ? 'loading' : 'idle');
+            }
+            if (!mailStateMatches(outlookState, cEmail)) {
+                outlookAuto = !!getOutlookToken();
+                outlookState = gmailEmpty(cEmail, outlookAuto ? 'loading' : 'idle');
+            }
+            if (!mailStateMatches(icloudState, cEmail)) {
+                icloudAuto = hasIcloudLogin();
+                icloudState = gmailEmpty(cEmail, icloudAuto ? 'loading' : 'idle');
+            }
+        }
         renderDrawer();
         $('client-drawer').hidden = false;
         document.body.classList.add('ch-drawer-open');
         var panel = $('drawer-panel');
         if (panel) panel.focus();
-        if (autoLoad) gmailFetch(cEmail);
+        if (gmailAuto) gmailFetch(cEmail);
+        if (outlookAuto) outlookFetch(cEmail);
+        if (icloudAuto) icloudFetch(cEmail);
     }
 
     function closeDrawer() {
         if (!drawerClientId) return;
         gmailReqId++;
+        outlookReqId++;
+        icloudReqId++;
         var hadOpen = !$('client-drawer').hidden;
         drawerClientId = null;
         $('client-drawer').hidden = true;
@@ -1535,8 +1572,14 @@
             error: '',
             needsConnect: false,
             setupError: '',
-            pendingClientId: ''
+            pendingClientId: '',
+            pendingRelay: '',
+            pendingUser: ''
         };
+    }
+
+    function mailStateMatches(state, email) {
+        return !!(state && state.email && email && state.email.toLowerCase() === email.toLowerCase());
     }
 
     function gmailClientId() {
@@ -1773,6 +1816,535 @@
         startGmailConnect();
     }
 
+    /* ---------- Outlook (Microsoft Graph) ---------- */
+
+    function outlookClientId() {
+        if (OUTLOOK_CLIENT_ID) return String(OUTLOOK_CLIENT_ID).trim();
+        try {
+            return String(localStorage.getItem(OUTLOOK_CLIENT_KEY) || '').trim();
+        } catch (e) {
+            return '';
+        }
+    }
+
+    function outlookRedirectUri() {
+        return location.origin + location.pathname;
+    }
+
+    function getOutlookToken() {
+        try {
+            var raw = sessionStorage.getItem(OUTLOOK_TOKEN_KEY);
+            if (!raw) return '';
+            var t = JSON.parse(raw);
+            if (!t || !t.token || !(Number(t.exp) > Date.now() + 30000)) {
+                sessionStorage.removeItem(OUTLOOK_TOKEN_KEY);
+                return '';
+            }
+            return String(t.token);
+        } catch (e) {
+            return '';
+        }
+    }
+
+    function saveOutlookToken(token, expiresIn) {
+        try {
+            sessionStorage.setItem(OUTLOOK_TOKEN_KEY, JSON.stringify({
+                token: token,
+                exp: Date.now() + (Number(expiresIn) || 3300) * 1000
+            }));
+        } catch (e) { /* ignore */ }
+    }
+
+    function clearOutlookToken() {
+        try { sessionStorage.removeItem(OUTLOOK_TOKEN_KEY); } catch (e) { /* ignore */ }
+    }
+
+    function base64Url(bytes) {
+        var s = '';
+        for (var i = 0; i < bytes.length; i++) s += String.fromCharCode(bytes[i]);
+        return btoa(s).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+    }
+
+    function randomUrlSafe(len) {
+        var bytes = new Uint8Array(len);
+        crypto.getRandomValues(bytes);
+        return base64Url(bytes);
+    }
+
+    async function sha256Base64Url(text) {
+        var digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text));
+        return base64Url(new Uint8Array(digest));
+    }
+
+    async function startOutlookConnect() {
+        var c = clientById(drawerClientId);
+        if (!c || !c.email) return;
+        var clientId = outlookClientId();
+        if (!clientId) {
+            outlookState = gmailEmpty(c.email, 'idle');
+            renderMailBox();
+            return;
+        }
+        outlookState = gmailEmpty(c.email, 'connecting');
+        renderMailBox();
+        try {
+            var verifier = randomUrlSafe(48);
+            var state = randomUrlSafe(16);
+            var challenge = await sha256Base64Url(verifier);
+            try {
+                sessionStorage.setItem(OUTLOOK_PENDING_KEY, JSON.stringify({
+                    verifier: verifier,
+                    state: state,
+                    clientId: clientId,
+                    clientIdForClient: c.id,
+                    email: c.email
+                }));
+            } catch (e) { /* ignore */ }
+            var url = OUTLOOK_AUTH + '?' +
+                'client_id=' + encodeURIComponent(clientId) +
+                '&response_type=code' +
+                '&redirect_uri=' + encodeURIComponent(outlookRedirectUri()) +
+                '&response_mode=query' +
+                '&scope=' + encodeURIComponent(OUTLOOK_SCOPE) +
+                '&state=' + encodeURIComponent(state) +
+                '&code_challenge=' + encodeURIComponent(challenge) +
+                '&code_challenge_method=S256' +
+                '&prompt=select_account';
+            window.location.href = url;
+        } catch (err) {
+            console.warn('Outlook connect failed:', err && err.message);
+            outlookState = gmailEmpty(c.email, 'error');
+            outlookState.error = 'Could not start Microsoft sign-in. Check your internet connection and try again.';
+            outlookState.needsConnect = true;
+            renderMailBox();
+        }
+    }
+
+    function cleanLocationQuery() {
+        try {
+            history.replaceState(null, '', location.pathname + location.hash);
+        } catch (e) { /* ignore */ }
+    }
+
+    async function handleOutlookRedirect() {
+        var params = new URLSearchParams(location.search || '');
+        var code = params.get('code');
+        var errCode = params.get('error');
+        if (!code && !errCode) return;
+
+        var pending = null;
+        try { pending = JSON.parse(sessionStorage.getItem(OUTLOOK_PENDING_KEY) || 'null'); } catch (e) { pending = null; }
+        if (!pending || !pending.state) return;
+        if (params.get('state') === null) return;
+
+        cleanLocationQuery();
+        try { sessionStorage.removeItem(OUTLOOK_PENDING_KEY); } catch (e) { /* ignore */ }
+
+        var ret = { clientId: pending.clientIdForClient || '', email: pending.email || '', error: '' };
+
+        if (errCode) {
+            ret.error = errCode === 'access_denied'
+                ? 'You closed or cancelled the Microsoft sign-in window. Press Connect Outlook to try again.'
+                : 'Microsoft sign-in failed (' + errCode + '). Press Connect Outlook to try again.';
+        } else if (params.get('state') !== pending.state) {
+            ret.error = 'Microsoft sign-in could not be checked. Press Connect Outlook to try again.';
+        } else {
+            try {
+                var body = new URLSearchParams();
+                body.set('client_id', pending.clientId || '');
+                body.set('grant_type', 'authorization_code');
+                body.set('code', code);
+                body.set('redirect_uri', outlookRedirectUri());
+                body.set('scope', OUTLOOK_SCOPE);
+                body.set('code_verifier', pending.verifier || '');
+                var res = await fetch(OUTLOOK_TOKEN, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+                    body: body.toString()
+                });
+                var json = null;
+                try { json = await res.json(); } catch (e2) { json = null; }
+                if (!res.ok || !json || !json.access_token) {
+                    var errName = String((json && json.error) || '');
+                    var errDesc = String((json && json.error_description) || '');
+                    if (errName === 'invalid_client' || /redirect/i.test(errDesc)) {
+                        ret.error = 'Microsoft rejected this Application (client) ID or redirect address. Check both in the Azure app registration, then press Connect Outlook to try again.';
+                    } else {
+                        ret.error = 'Could not finish Microsoft sign-in. Press Connect Outlook to try again.';
+                    }
+                } else {
+                    saveOutlookToken(json.access_token, json.expires_in);
+                }
+            } catch (e3) {
+                ret.error = 'Could not finish Microsoft sign-in. Check your internet connection and press Connect Outlook to try again.';
+            }
+        }
+
+        try { sessionStorage.setItem(OUTLOOK_RETURN_KEY, JSON.stringify(ret)); } catch (e4) { /* ignore */ }
+    }
+
+    function resumeOutlookReturn() {
+        var raw = null;
+        try {
+            raw = sessionStorage.getItem(OUTLOOK_RETURN_KEY);
+            sessionStorage.removeItem(OUTLOOK_RETURN_KEY);
+        } catch (e) { raw = null; }
+        if (!raw) return;
+        var ret = null;
+        try { ret = JSON.parse(raw); } catch (e) { ret = null; }
+        if (!ret || !ret.clientId) return;
+        var c = clientById(ret.clientId);
+        if (!c || !c.email) return;
+        if (ret.error) {
+            outlookState = gmailEmpty(c.email, 'error');
+            outlookState.error = ret.error;
+            outlookState.needsConnect = true;
+            renderMailBox();
+        }
+        openDrawer(ret.clientId);
+    }
+
+    async function outlookFetch(email) {
+        var c = clientById(drawerClientId);
+        if (!c || !c.email) return;
+        email = c.email;
+        var token = getOutlookToken();
+        if (!token) {
+            outlookState = gmailEmpty(email, 'idle');
+            renderMailBox();
+            return;
+        }
+        var reqId = ++outlookReqId;
+        outlookState = gmailEmpty(email, 'loading');
+        renderMailBox();
+        try {
+            var params = '$search=' + encodeURIComponent('"from:' + email + ' OR to:' + email + '"') +
+                '&$top=' + OUTLOOK_MAX +
+                '&$select=' + encodeURIComponent('subject,from,receivedDateTime,bodyPreview,webLink');
+            var res = await fetch(OUTLOOK_API + '?' + params, {
+                headers: { Authorization: 'Bearer ' + token }
+            });
+            if (reqId !== outlookReqId) return;
+            if (res.status === 401) {
+                clearOutlookToken();
+                outlookState = gmailEmpty(email, 'error');
+                outlookState.error = 'Your Outlook connection expired. Press Connect Outlook to sign in again.';
+                outlookState.needsConnect = true;
+                renderMailBox();
+                return;
+            }
+            if (!res.ok) {
+                var detail = '';
+                try {
+                    var errJson = await res.json();
+                    detail = (errJson && errJson.error && errJson.error.message) || '';
+                } catch (e2) { /* ignore */ }
+                var apiErr = new Error('outlook-' + res.status);
+                apiErr.detail = detail;
+                throw apiErr;
+            }
+            var json = await res.json();
+            var items = ((json && Array.isArray(json.value)) ? json.value : []).map(function (m) {
+                var addr = (m.from && m.from.emailAddress) || {};
+                return {
+                    id: m.id || '',
+                    from: addr.name || addr.address || '',
+                    subject: m.subject || '(No subject)',
+                    date: m.receivedDateTime ? Date.parse(m.receivedDateTime) || 0 : 0,
+                    snippet: String(m.bodyPreview || ''),
+                    href: m.webLink || 'https://outlook.live.com/mail/0/'
+                };
+            }).sort(function (a, b) { return b.date - a.date; }).slice(0, OUTLOOK_MAX);
+            if (reqId !== outlookReqId) return;
+            outlookState = gmailEmpty(email, 'ready');
+            outlookState.items = items;
+            renderMailBox();
+        } catch (err) {
+            if (reqId !== outlookReqId) return;
+            console.warn('Outlook load failed:', err && err.message, err && err.detail);
+            var code = String((err && err.message) || '');
+            var outDetail = String((err && err.detail) || '');
+            var loadMsg = 'Could not load Outlook emails right now. Check your internet connection and try again.';
+            if (code === 'outlook-403') {
+                if (/Mail\.Read|insufficient|scope|permission/i.test(outDetail)) {
+                    loadMsg = 'This sign-in did not include the Mail.Read permission. Press Connect Outlook to sign in again and allow it.';
+                } else {
+                    loadMsg = 'Microsoft blocked the Outlook request. Add the Mail.Read permission in the Azure app registration, then press Try again.';
+                }
+            } else if (code.indexOf('outlook-') === 0) {
+                loadMsg = 'Outlook returned an error (' + code.slice(7) + '). Press Try again. If it keeps failing, tell me this number.';
+            }
+            outlookState = gmailEmpty(email, 'error');
+            outlookState.error = loadMsg;
+            renderMailBox();
+        }
+    }
+
+    function saveOutlookClientId() {
+        var c = clientById(drawerClientId);
+        if (!c || !c.email) return;
+        var input = $('outlook-client-input');
+        var value = input ? String(input.value || '').trim() : '';
+        if (!/^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/.test(value)) {
+            outlookState = gmailEmpty(c.email, 'idle');
+            outlookState.setupError = 'That does not look like an Application (client) ID. It has 5 parts with dashes.';
+            outlookState.pendingClientId = value;
+            renderMailBox();
+            return;
+        }
+        try { localStorage.setItem(OUTLOOK_CLIENT_KEY, value); } catch (e) { /* ignore */ }
+        startOutlookConnect();
+    }
+
+    /* ---------- iCloud Mail (relay in control-center/mail-relay) ---------- */
+
+    function icloudRelayUrl() {
+        if (ICLOUD_RELAY_URL) return String(ICLOUD_RELAY_URL).trim().replace(/\/+$/, '');
+        try {
+            return String(localStorage.getItem(ICLOUD_RELAY_KEY) || '').trim().replace(/\/+$/, '');
+        } catch (e) {
+            return '';
+        }
+    }
+
+    function getIcloudLogin() {
+        try {
+            var raw = sessionStorage.getItem(ICLOUD_LOGIN_KEY);
+            if (!raw) return null;
+            var login = JSON.parse(raw);
+            if (!login || !login.relay || !login.user || !login.pass) return null;
+            return login;
+        } catch (e) {
+            return null;
+        }
+    }
+
+    function hasIcloudLogin() {
+        return !!getIcloudLogin();
+    }
+
+    function saveIcloudLogin(relay, user, pass) {
+        try {
+            sessionStorage.setItem(ICLOUD_LOGIN_KEY, JSON.stringify({ relay: relay, user: user, pass: pass }));
+        } catch (e) { /* ignore */ }
+    }
+
+    function clearIcloudLogin() {
+        try { sessionStorage.removeItem(ICLOUD_LOGIN_KEY); } catch (e) { /* ignore */ }
+    }
+
+    function saveIcloudSetup() {
+        var c = clientById(drawerClientId);
+        if (!c || !c.email) return;
+        var relayEl = $('icloud-relay-input');
+        var userEl = $('icloud-user-input');
+        var passEl = $('icloud-pass-input');
+        var relay = relayEl ? String(relayEl.value || '').trim().replace(/\/+$/, '') : '';
+        var user = userEl ? String(userEl.value || '').trim() : '';
+        var pass = passEl ? String(passEl.value || '').trim() : '';
+
+        var st = gmailEmpty(c.email, 'idle');
+        st.pendingRelay = relay;
+        st.pendingUser = user;
+
+        if (!/^https:\/\/[^\s/]+(\/\S*)?$/i.test(relay)) {
+            st.setupError = 'Enter the relay address. It starts with https:// and is the address of your Cloudflare Worker.';
+            icloudState = st;
+            renderMailBox();
+            return;
+        }
+        if (!EMAIL_RE.test(user)) {
+            st.setupError = 'Enter your own iCloud email address.';
+            icloudState = st;
+            renderMailBox();
+            return;
+        }
+        if (!pass) {
+            st.setupError = 'Enter the app-specific password from appleid.apple.com.';
+            icloudState = st;
+            renderMailBox();
+            return;
+        }
+
+        saveIcloudLogin(relay, user, pass);
+        try { localStorage.setItem(ICLOUD_RELAY_KEY, relay); } catch (e) { /* ignore */ }
+        icloudState = gmailEmpty(c.email, 'idle');
+        icloudFetch(c.email);
+    }
+
+    async function icloudFetch(email) {
+        var c = clientById(drawerClientId);
+        if (!c || !c.email) return;
+        email = c.email;
+        var login = getIcloudLogin();
+        if (!login) {
+            icloudState = gmailEmpty(email, 'idle');
+            renderMailBox();
+            return;
+        }
+        var reqId = ++icloudReqId;
+        icloudState = gmailEmpty(email, 'loading');
+        renderMailBox();
+        try {
+            var res = await fetch(login.relay.replace(/\/+$/, '') + '/search', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ email: email, user: login.user, pass: login.pass })
+            });
+            if (reqId !== icloudReqId) return;
+            if (res.status === 401) {
+                clearIcloudLogin();
+                icloudState = gmailEmpty(email, 'error');
+                icloudState.error = 'iCloud did not accept your iCloud email and app-specific password. Make a new app-specific password at appleid.apple.com, then enter it again.';
+                icloudState.needsConnect = true;
+                renderMailBox();
+                return;
+            }
+            if (!res.ok) {
+                var detail = '';
+                try {
+                    var errJson = await res.json();
+                    detail = (errJson && errJson.error) || '';
+                } catch (e2) { /* ignore */ }
+                var apiErr = new Error('icloud-' + res.status);
+                apiErr.detail = detail;
+                throw apiErr;
+            }
+            var json = await res.json();
+            var items = ((json && Array.isArray(json.items)) ? json.items : []).map(function (m) {
+                return {
+                    id: '',
+                    from: m.from || '',
+                    subject: m.subject || '(No subject)',
+                    date: Number(m.date) || 0,
+                    snippet: String(m.snippet || ''),
+                    href: m.href || 'https://www.icloud.com/mail/'
+                };
+            }).sort(function (a, b) { return b.date - a.date; }).slice(0, 8);
+            if (reqId !== icloudReqId) return;
+            icloudState = gmailEmpty(email, 'ready');
+            icloudState.items = items;
+            renderMailBox();
+        } catch (err) {
+            if (reqId !== icloudReqId) return;
+            console.warn('iCloud load failed:', err && err.message, err && err.detail);
+            var code = String((err && err.message) || '');
+            var loadMsg = 'Could not reach the iCloud relay. Check the relay address, that this web address is allowed in the relay settings, and your internet connection, then press Try again.';
+            if (code === 'icloud-403') {
+                loadMsg = 'The iCloud relay blocked this page. Add this web address to ALLOWED_ORIGINS in the relay settings, then try again.';
+            } else if (code === 'icloud-400') {
+                loadMsg = 'The iCloud relay did not get a valid email address. Check the client email and try again.';
+            } else if (code === 'icloud-404' || code === 'icloud-405') {
+                loadMsg = 'The iCloud relay address did not answer like a relay. Check the relay address, then try again.';
+            } else if (code.indexOf('icloud-') === 0) {
+                loadMsg = 'The iCloud relay could not read iCloud Mail (error ' + code.slice(7) + '). Check the app-specific password, then press Try again.';
+            }
+            icloudState = gmailEmpty(email, 'error');
+            icloudState.error = loadMsg;
+            renderMailBox();
+        }
+    }
+
+    /* ---------- mail box: one block for each mail service ---------- */
+
+    function mailProviderState(state, email) {
+        return mailStateMatches(state, email) ? state : gmailEmpty(email, 'idle');
+    }
+
+    function mailItemsHtml(items, hrefFor) {
+        if (!items.length) return '';
+        return '<div class="ch-mini-list">' + items.map(function (m) {
+            return '<a class="ch-mini ch-mail-item" href="' + esc(hrefFor(m)) + '" target="_blank" rel="noopener noreferrer">' +
+                '<div class="ch-mini-body">' +
+                '<strong>' + esc(m.subject) + '</strong>' +
+                (m.snippet ? '<small>' + esc(m.snippet) + '</small>' : '') +
+                '<small class="ch-mini-when">' + esc(gmailFromName(m.from)) + (m.date ? ' · ' + esc(formatMailDate(m.date)) : '') + '</small>' +
+                '</div>' +
+                '<span class="ch-mail-open" aria-hidden="true">↗</span>' +
+                '</a>';
+        }).join('') + '</div>';
+    }
+
+    function mailProviderHtml(provider, label, email, st, opts) {
+        var body = '';
+        var buttons = '';
+        var connected = opts.connected;
+
+        if (st.status === 'connecting') {
+            body = '<p class="ch-mail-note">' + esc(opts.connectingText) + '</p>';
+            buttons = '<button type="button" class="ch-btn" disabled>Connecting…</button>';
+        } else if (st.status === 'loading') {
+            body = '<p class="ch-mail-note">' + esc(opts.loadingText) + '</p>';
+            buttons = '<button type="button" class="ch-btn" disabled>Loading…</button>';
+        } else if (st.status === 'ready') {
+            buttons = '<button type="button" class="ch-mini-btn" data-action="' + esc(opts.refreshAction) + '">Refresh</button>';
+            body = st.items.length
+                ? mailItemsHtml(st.items, opts.hrefFor)
+                : '<p class="ch-mini-empty">No emails from ' + esc(email) + ' yet.</p>';
+        } else if (st.status === 'error') {
+            body = '<p class="ch-mail-error" role="alert">' + esc(st.error || 'Could not load emails.') + '</p>';
+            buttons = (st.needsConnect || !connected)
+                ? (opts.connectAction
+                    ? '<button type="button" class="ch-btn" data-action="' + esc(opts.connectAction) + '">' + esc(opts.connectLabel) + '</button>'
+                    : '')
+                : '<button type="button" class="ch-btn" data-action="' + esc(opts.refreshAction) + '">Try again</button>';
+        } else {
+            body = '<p class="ch-mail-note">' + esc(opts.idleText) + '</p>';
+            if (opts.canRequest) {
+                buttons = connected
+                    ? '<button type="button" class="ch-btn" data-action="' + esc(opts.refreshAction) + '">Load emails</button>'
+                    : (opts.connectAction
+                        ? '<button type="button" class="ch-btn ch-btn-primary" data-action="' + esc(opts.connectAction) + '">' + esc(opts.connectLabel) + '</button>'
+                        : '');
+            }
+        }
+
+        var tag = st.status === 'ready' ? String(st.items.length) : (connected ? opts.tag : '');
+        return '<div class="ch-mail-provider" data-mail-provider="' + esc(provider) + '">' +
+            '<h4>' + esc(label) + (tag ? ' <span class="ch-tag">' + esc(tag) + '</span>' : '') + '</h4>' +
+            '<div class="ch-mail-body">' + body + '</div>' +
+            (buttons ? '<div class="ch-mail-actions">' + buttons + '</div>' : '') +
+            (opts.setupHtml || '') +
+            '</div>';
+    }
+
+    function gmailSetupHtml(st) {
+        if (gmailClientId()) return '';
+        return '<form class="ch-mail-setup" id="gmail-setup-form" novalidate>' +
+            '<label for="gmail-client-input">Google Client ID</label>' +
+            '<input id="gmail-client-input" type="text" autocomplete="off" spellcheck="false" placeholder="1234567890-abc.apps.googleusercontent.com" value="' + esc(st.pendingClientId || '') + '">' +
+            (st.setupError ? '<p class="ch-mail-error" role="alert">' + esc(st.setupError) + '</p>' : '') +
+            '<p class="ch-mail-note">Make a Web client ID in Google Cloud Console. Add <strong>' + esc(location.origin) + '</strong> as an allowed web address. Add the Gmail read scope. Then paste the Client ID here. It stays in this browser.</p>' +
+            '<button type="submit" class="ch-btn">Save Client ID</button>' +
+            '</form>';
+    }
+
+    function outlookSetupHtml(st) {
+        if (outlookClientId()) return '';
+        return '<form class="ch-mail-setup" id="outlook-setup-form" novalidate>' +
+            '<label for="outlook-client-input">Application (client) ID</label>' +
+            '<input id="outlook-client-input" type="text" autocomplete="off" spellcheck="false" placeholder="00000000-0000-0000-0000-000000000000" value="' + esc(st.pendingClientId || '') + '">' +
+            (st.setupError ? '<p class="ch-mail-error" role="alert">' + esc(st.setupError) + '</p>' : '') +
+            '<p class="ch-mail-note">Make an app registration in the Microsoft Azure portal. Add <strong>' + esc(outlookRedirectUri()) + '</strong> as a Single-page application (SPA) redirect address. Add the Microsoft Graph <strong>Mail.Read</strong> permission. Then paste the Application (client) ID here. It stays in this browser.</p>' +
+            '<button type="submit" class="ch-btn">Save Client ID</button>' +
+            '</form>';
+    }
+
+    function icloudSetupHtml(st) {
+        var login = getIcloudLogin();
+        return '<form class="ch-mail-setup" id="icloud-setup-form" novalidate>' +
+            '<label for="icloud-relay-input">Relay address</label>' +
+            '<input id="icloud-relay-input" type="url" autocomplete="off" spellcheck="false" placeholder="https://your-worker.workers.dev" value="' + esc(st.pendingRelay || icloudRelayUrl()) + '">' +
+            '<label for="icloud-user-input">iCloud email</label>' +
+            '<input id="icloud-user-input" type="email" autocomplete="off" spellcheck="false" placeholder="you@icloud.com" value="' + esc(st.pendingUser || (login ? login.user : '')) + '">' +
+            '<label for="icloud-pass-input">App-specific password</label>' +
+            '<input id="icloud-pass-input" type="password" autocomplete="off" placeholder="xxxx-xxxx-xxxx-xxxx" value="">' +
+            (st.setupError ? '<p class="ch-mail-error" role="alert">' + esc(st.setupError) + '</p>' : '') +
+            '<p class="ch-mail-note">Apple does not let a web page read iCloud Mail directly. Deploy the small relay from the mail-relay folder in the Control Center project, then paste its address here. Make an app-specific password at appleid.apple.com. These details stay in this browser tab only.</p>' +
+            '<button type="submit" class="ch-btn">Save and connect</button>' +
+            '</form>';
+    }
+
     function renderMailBox() {
         var box = $('drawer-mail');
         if (!box) return;
@@ -1780,68 +2352,62 @@
         if (!c || !c.email) { box.innerHTML = ''; return; }
 
         var email = c.email;
-        var same = gmailState.email && gmailState.email.toLowerCase() === email.toLowerCase();
-        var st = same ? gmailState : gmailEmpty(email, 'idle');
-        var connected = !!getGmailToken();
-        var clientId = gmailClientId();
-        var body = '';
-        var buttons = '';
 
-        if (st.status === 'connecting') {
-            body = '<p class="ch-mail-note">Waiting for Google sign-in…</p>';
-            buttons = '<button type="button" class="ch-btn" disabled>Connecting…</button>';
-        } else if (st.status === 'loading') {
-            body = '<p class="ch-mail-note">Checking your inbox…</p>';
-            buttons = '<button type="button" class="ch-btn" disabled>Loading…</button>';
-        } else if (st.status === 'ready') {
-            buttons = '<button type="button" class="ch-mini-btn" data-action="gmail-refresh">Refresh</button>';
-            if (!st.items.length) {
-                body = '<p class="ch-mini-empty">No emails from ' + esc(email) + ' yet.</p>';
-            } else {
-                body = '<div class="ch-mini-list">' + st.items.map(function (m) {
-                    var href = 'https://mail.google.com/mail/u/0/#all/' + encodeURIComponent(m.id);
-                    return '<a class="ch-mini ch-mail-item" href="' + esc(href) + '" target="_blank" rel="noopener noreferrer">' +
-                        '<div class="ch-mini-body">' +
-                        '<strong>' + esc(m.subject) + '</strong>' +
-                        (m.snippet ? '<small>' + esc(m.snippet) + '</small>' : '') +
-                        '<small class="ch-mini-when">' + esc(gmailFromName(m.from)) + (m.date ? ' · ' + esc(formatMailDate(m.date)) : '') + '</small>' +
-                        '</div>' +
-                        '<span class="ch-mail-open" aria-hidden="true">↗</span>' +
-                        '</a>';
-                }).join('') + '</div>';
-            }
-        } else if (st.status === 'error') {
-            body = '<p class="ch-mail-error" role="alert">' + esc(st.error || 'Could not load emails.') + '</p>';
-            buttons = (st.needsConnect || !connected)
-                ? '<button type="button" class="ch-btn" data-action="gmail-connect">Connect Gmail</button>'
-                : '<button type="button" class="ch-btn" data-action="gmail-refresh">Try again</button>';
-        } else {
-            body = '<p class="ch-mail-note">' + (connected
-                ? 'Show emails in your Gmail inbox from ' + esc(email) + '.'
-                : 'See emails in your Gmail inbox from ' + esc(email) + '. You pick the Google account one time.') + '</p>';
-            if (clientId) {
-                buttons = connected
-                    ? '<button type="button" class="ch-btn" data-action="gmail-refresh">Load emails</button>'
-                    : '<button type="button" class="ch-btn ch-btn-primary" data-action="gmail-connect">Connect Gmail</button>';
-            }
-        }
+        var gSt = mailProviderState(gmailState, email);
+        var gConnected = !!getGmailToken();
+        var gmailHtml = mailProviderHtml('gmail', 'Gmail', email, gSt, {
+            connected: gConnected,
+            canRequest: !!gmailClientId(),
+            connectAction: 'gmail-connect',
+            refreshAction: 'gmail-refresh',
+            connectLabel: 'Connect Gmail',
+            connectingText: 'Waiting for Google sign-in…',
+            loadingText: 'Checking your inbox…',
+            idleText: gConnected
+                ? 'Show emails in your Gmail inbox from ' + email + '.'
+                : 'See emails in your Gmail inbox from ' + email + '. You pick the Google account one time.',
+            tag: 'Gmail',
+            hrefFor: function (m) { return 'https://mail.google.com/mail/u/0/#all/' + encodeURIComponent(m.id); },
+            setupHtml: gmailSetupHtml(gSt)
+        });
 
-        var setup = '';
-        if (!clientId) {
-            setup = '<form class="ch-mail-setup" id="gmail-setup-form" novalidate>' +
-                '<label for="gmail-client-input">Google Client ID</label>' +
-                '<input id="gmail-client-input" type="text" autocomplete="off" spellcheck="false" placeholder="1234567890-abc.apps.googleusercontent.com" value="' + esc(st.pendingClientId || '') + '">' +
-                (st.setupError ? '<p class="ch-mail-error" role="alert">' + esc(st.setupError) + '</p>' : '') +
-                '<p class="ch-mail-note">Make a Web client ID in Google Cloud Console. Add <strong>' + esc(location.origin) + '</strong> as an allowed web address. Add the Gmail read scope. Then paste the Client ID here. It stays in this browser.</p>' +
-                '<button type="submit" class="ch-btn">Save Client ID</button>' +
-                '</form>';
-        }
+        var oSt = mailProviderState(outlookState, email);
+        var oConnected = !!getOutlookToken();
+        var outlookHtml = mailProviderHtml('outlook', 'Outlook', email, oSt, {
+            connected: oConnected,
+            canRequest: !!outlookClientId(),
+            connectAction: 'outlook-connect',
+            refreshAction: 'outlook-refresh',
+            connectLabel: 'Connect Outlook',
+            connectingText: 'Waiting for Microsoft sign-in…',
+            loadingText: 'Checking your Outlook inbox…',
+            idleText: oConnected
+                ? 'Show emails in your Outlook mailbox from ' + email + '.'
+                : 'See emails in your Outlook mailbox from ' + email + '. You pick the Microsoft account one time.',
+            tag: 'Outlook',
+            hrefFor: function (m) { return m.href || 'https://outlook.live.com/mail/0/'; },
+            setupHtml: outlookSetupHtml(oSt)
+        });
 
-        var tag = st.status === 'ready' ? String(st.items.length) : (connected ? 'Gmail' : '');
-        box.innerHTML = '<h3>Emails from this client' + (tag ? ' <span class="ch-tag">' + esc(tag) + '</span>' : '') + '</h3>' +
-            '<div class="ch-mail-body">' + body + '</div>' +
-            (buttons ? '<div class="ch-mail-actions">' + buttons + '</div>' : '') +
-            setup;
+        var iSt = mailProviderState(icloudState, email);
+        var iConnected = hasIcloudLogin();
+        var icloudHtml = mailProviderHtml('icloud', 'iCloud Mail', email, iSt, {
+            connected: iConnected,
+            canRequest: iConnected,
+            connectAction: '',
+            refreshAction: 'icloud-refresh',
+            connectLabel: '',
+            connectingText: '',
+            loadingText: 'Checking your iCloud inbox…',
+            idleText: iConnected
+                ? 'Show emails in your iCloud inbox from ' + email + '.'
+                : 'See emails in your iCloud inbox from ' + email + '. You need your iCloud email, an app-specific password, and your relay address.',
+            tag: 'iCloud',
+            hrefFor: function (m) { return m.href || 'https://www.icloud.com/mail/'; },
+            setupHtml: (!iConnected || iSt.needsConnect) ? icloudSetupHtml(iSt) : ''
+        });
+
+        box.innerHTML = '<h3>Emails from this client</h3>' + gmailHtml + outlookHtml + icloudHtml;
     }
 
     /* ---------- record modal ---------- */
@@ -2369,12 +2935,22 @@
             if (event.target.id === 'gmail-setup-form') {
                 event.preventDefault();
                 saveGmailClientId();
+                return;
+            }
+            if (event.target.id === 'outlook-setup-form') {
+                event.preventDefault();
+                saveOutlookClientId();
+                return;
+            }
+            if (event.target.id === 'icloud-setup-form') {
+                event.preventDefault();
+                saveIcloudSetup();
             }
         });
 
         var initial = String(location.hash || '').replace('#', '');
         setView(VIEWS.indexOf(initial) !== -1 ? initial : 'overview');
-        startAuth();
+        handleOutlookRedirect().catch(function () { /* ignore */ }).then(startAuth);
     }
 
     /* ---------- sign in, sign out, and load records ---------- */
@@ -2500,6 +3076,7 @@
             writeHandoff();
             setSyncChip('');
             showView(appView);
+            resumeOutlookReturn();
             runRevenueSync(true);
         } catch (err) {
             console.error('Client Hub load failed:', err);
@@ -2611,6 +3188,21 @@
             if (!mailClient || !mailClient.email) return;
             if (getGmailToken()) gmailFetch(mailClient.email);
             else startGmailConnect();
+        } else if (action === 'outlook-connect') {
+            startOutlookConnect();
+        } else if (action === 'outlook-refresh') {
+            var outlookClient = clientById(drawerClientId);
+            if (!outlookClient || !outlookClient.email) return;
+            if (getOutlookToken()) outlookFetch(outlookClient.email);
+            else startOutlookConnect();
+        } else if (action === 'icloud-refresh') {
+            var icloudClient = clientById(drawerClientId);
+            if (!icloudClient || !icloudClient.email) return;
+            if (hasIcloudLogin()) icloudFetch(icloudClient.email);
+            else {
+                icloudState = gmailEmpty(icloudClient.email, 'idle');
+                renderMailBox();
+            }
         }
     }
 
