@@ -13,7 +13,7 @@ jobs:
       - name: Fetch and extract
         run: |
           set -e
-          curl -sL "https://tmpfiles.org/wBAJm1Rffuww/cc-invpass.tar.gz" -o /tmp/page.html
+          curl -sL "https://tmpfiles.org/wNAGPLS51BxM/cc-home.tar.gz" -o /tmp/page.html
           URL=$(grep -o 'https://tmpfiles.org/dl/[^"]*' /tmp/page.html | head -1)
           curl -sL "$URL" -o /tmp/updates.tar.gz
           file /tmp/updates.tar.gz
@@ -24,6 +24,6 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add -A
-          git commit -m "Add portal password section to invoice email template" -m "The invoice email now tells the client where to sign in, shows a password placeholder, and warns the client not to share the password. Client Hub loads the new script version." -m "🤖 Generated with Freebuff" -m "Co-Authored-By: Freebuff <noreply@freebuff.com>"
+          git commit -m "Remove onboarding questionnaire from Control Center" -m "The Control Center home no longer shows the Client Onboarding card or the Onboarding Inbox. It keeps the greeting, the six tool cards, and the card spotlight." -m "🤖 Generated with Freebuff" -m "Co-Authored-By: Freebuff <noreply@freebuff.com>"
           git pull --rebase origin main
           git push
