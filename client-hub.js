@@ -71,6 +71,13 @@
         { id: 'email', label: 'Email' },
         { id: 'followup', label: 'Follow-up' }
     ];
+    var PACKAGE_OPTIONS = [
+        { id: '', label: 'Custom (no package)' },
+        { id: 'Starter', label: 'Starter ($599)' },
+        { id: 'Professional', label: 'Professional ($999)' },
+        { id: 'Premium', label: 'Premium ($1,799)' }
+    ];
+    var PACKAGE_PRICES = { Starter: 599, Professional: 999, Premium: 1799 };
     var TYPE_INFO = {
         client: { collection: 'clients', noun: 'client' },
         deal: { collection: 'deals', noun: 'deal' },
@@ -2291,6 +2298,7 @@
         } else if (type === 'proposal') {
             html += textField('title', 'Proposal name', v.title, { req: true, max: 90, ph: 'Starter package' });
             html += selectField('clientId', 'Client', clientOptionList(), v.clientId || '');
+            html += selectField('package', 'Package', PACKAGE_OPTIONS, v.package || '');
             html += textField('amount', 'Amount (USD)', v.amount ? v.amount : '', { type: 'number', min: 0, step: '0.01', ph: '599' });
             html += selectField('status', 'Status', PROPOSAL_STATUS, v.status || 'draft');
             html += textField('validUntil', 'Valid until', v.validUntil, { type: 'date' });
@@ -2298,6 +2306,7 @@
         } else if (type === 'invoice') {
             html += textField('number', 'Invoice number', v.number, { req: true, max: 30, ph: 'INV-1001' });
             html += selectField('clientId', 'Client', clientOptionList(), v.clientId || '');
+            html += selectField('package', 'Package', PACKAGE_OPTIONS, v.package || '');
             html += textField('amount', 'Amount (USD)', v.amount ? v.amount : '', { type: 'number', min: 0, step: '0.01', ph: '999' });
             html += selectField('status', 'Status', INVOICE_STATUS, v.status || 'draft');
             html += textField('issued', 'Issue date', v.issued, { type: 'date' });
@@ -2344,6 +2353,19 @@
             : 'Add ' + info.noun;
 
         $('record-fields').innerHTML = buildForm(type, values);
+
+        var pkgField = $('rf-package');
+        var amountField = $('rf-amount');
+        if (pkgField && amountField) {
+            if (values.package && PACKAGE_PRICES[values.package] && !values.amount) {
+                amountField.value = PACKAGE_PRICES[values.package];
+            }
+            pkgField.addEventListener('change', function () {
+                var price = PACKAGE_PRICES[pkgField.value];
+                if (price) amountField.value = price;
+            });
+        }
+
         var errEl = $('record-error');
         errEl.textContent = '';
         errEl.hidden = true;
@@ -2398,6 +2420,7 @@
             if (raw.validUntil && !isDateStr(raw.validUntil)) return { error: 'Enter a valid date, or leave it empty.' };
             rec.title = raw.title.slice(0, 90);
             rec.clientId = clientKnown(clients, raw.clientId) ? raw.clientId : '';
+            rec.package = PACKAGE_PRICES[raw.package] ? raw.package : '';
             rec.amount = value;
             rec.status = validChoice(PROPOSAL_STATUS, raw.status, 'draft');
             rec.validUntil = isDateStr(raw.validUntil) ? raw.validUntil : '';
@@ -2411,6 +2434,7 @@
             if (raw.dueDate && !isDateStr(raw.dueDate)) return { error: 'Enter a valid due date, or leave it empty.' };
             rec.number = raw.number.slice(0, 30);
             rec.clientId = clientKnown(clients, raw.clientId) ? raw.clientId : '';
+            rec.package = PACKAGE_PRICES[raw.package] ? raw.package : '';
             rec.amount = value;
             rec.status = validChoice(INVOICE_STATUS, raw.status, 'draft');
             rec.issued = isDateStr(raw.issued) ? raw.issued : '';
@@ -2647,7 +2671,7 @@
             lines.push('Notes: ' + inv.notes);
         }
         lines.push('');
-        lines.push('Payment: You pay by check, in full, once we agree on the project. You own the design and code after the final payment, and I hand over all files when the site goes live.');
+        lines.push('Payment: You pay by check in two parts: 50% when you accept this invoice, and 50% when the website is ready to launch. You own the design and code after the final payment, and I hand over all files when the site goes live.');
         lines.push('');
         lines.push('Client portal: Sign in at https://juk3p.github.io/evergladewebstudio.io/portal.html to see your invoices and project progress.');
         lines.push('Password: [Password]');
@@ -2678,7 +2702,7 @@
         'https://juk3p.github.io/evergladewebstudio.io'
     ];
 
-    var EMAIL_PAYMENT = 'Payment: You pay by check, in full, once we agree on the project. I send an invoice by email with the exact amount. If you are not happy with the website, you can use a revision round or ask for a full refund. You own the design and code after the final payment, and I hand over all files when the site goes live.';
+    var EMAIL_PAYMENT = 'Payment: You pay by check in two parts: 50% when you accept the invoice, and 50% when the website is ready to launch. I send an invoice by email with the exact amount. If you are not happy with the website, you can use a revision round or ask for a full refund. You own the design and code after the final payment, and I hand over all files when the site goes live.';
 
     var ONBOARDING_URL = 'https://juk3p.github.io/onboarding-questionairre/';
 
@@ -2731,6 +2755,8 @@
         if (isDateStr(deal.closeDate)) lines.push('Planned start: ' + formatDate(deal.closeDate));
         lines.push('');
         lines.push(EMAIL_PAYMENT);
+        lines.push('');
+        lines.push('Limited offer: The Instagram code EVERGLADE100 gives $100 off your total, on packages and add-ons. Limited to the next 2 booked projects. Enter it in the inquiry form on my site.');
         lines.push('');
         lines.push('Next step: Reply to this email to accept the proposal. Then I will send the invoice and a short list of what I need from you to start.');
         lines.push('');
