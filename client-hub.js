@@ -2291,14 +2291,14 @@
         } else if (type === 'proposal') {
             html += textField('title', 'Proposal name', v.title, { req: true, max: 90, ph: 'Starter package' });
             html += selectField('clientId', 'Client', clientOptionList(), v.clientId || '');
-            html += textField('amount', 'Amount (USD)', v.amount ? v.amount : '', { type: 'number', min: 0, step: '0.01', ph: '799' });
+            html += textField('amount', 'Amount (USD)', v.amount ? v.amount : '', { type: 'number', min: 0, step: '0.01', ph: '599' });
             html += selectField('status', 'Status', PROPOSAL_STATUS, v.status || 'draft');
             html += textField('validUntil', 'Valid until', v.validUntil, { type: 'date' });
             html += areaField('notes', 'Notes', v.notes, { ph: 'What the proposal includes' });
         } else if (type === 'invoice') {
             html += textField('number', 'Invoice number', v.number, { req: true, max: 30, ph: 'INV-1001' });
             html += selectField('clientId', 'Client', clientOptionList(), v.clientId || '');
-            html += textField('amount', 'Amount (USD)', v.amount ? v.amount : '', { type: 'number', min: 0, step: '0.01', ph: '1299' });
+            html += textField('amount', 'Amount (USD)', v.amount ? v.amount : '', { type: 'number', min: 0, step: '0.01', ph: '999' });
             html += selectField('status', 'Status', INVOICE_STATUS, v.status || 'draft');
             html += textField('issued', 'Issue date', v.issued, { type: 'date' });
             html += textField('dueDate', 'Due date', v.dueDate, { type: 'date' });
