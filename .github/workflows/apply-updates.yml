@@ -10,20 +10,42 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - name: Fetch and extract
+      - name: Update amount placeholders and stats text
         run: |
-          set -e
-          curl -sL "https://tmpfiles.org/wNAGPLS51BxM/cc-home.tar.gz" -o /tmp/page.html
-          URL=$(grep -o 'https://tmpfiles.org/dl/[^"]*' /tmp/page.html | head -1)
-          curl -sL "$URL" -o /tmp/updates.tar.gz
-          file /tmp/updates.tar.gz
-          tar -xzf /tmp/updates.tar.gz -C .
+          python3 - <<'EOF'
+          from pathlib import Path
+
+          def rep(s, old, new):
+              c = s.count(old)
+              assert c == 1, (old, c)
+              return s.replace(old, new)
+
+          p = Path('client-hub.js')
+          s = open(p, encoding='utf-8', newline='').read()
+          s = rep(s, "{ type: 'number', min: 0, step: '0.01', ph: '99' }",
+                  "{ type: 'number', min: 0, step: '0.01', ph: '799' }")
+          s = rep(s, "{ type: 'number', min: 0, step: '0.01', ph: '199' }",
+                  "{ type: 'number', min: 0, step: '0.01', ph: '1299' }")
+          open(p, 'w', encoding='utf-8', newline='').write(s)
+
+          p = Path('client-hub.html')
+          t = open(p, encoding='utf-8', newline='').read()
+          t = rep(t, 'client-hub.js?v=23', 'client-hub.js?v=24')
+          open(p, 'w', encoding='utf-8', newline='').write(t)
+
+          p = Path('index.html')
+          t = open(p, encoding='utf-8', newline='').read()
+          t = rep(t, 'Check visits, promo code applies, and inquiries for the EVERGLADE25 offer.',
+                  'Check visits, promo code applies, and inquiries for the current Instagram offer.')
+          open(p, 'w', encoding='utf-8', newline='').write(t)
+          print('control center updated')
+          EOF
       - name: Commit and push
         run: |
           set -e
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add -A
-          git commit -m "Remove onboarding questionnaire from Control Center" -m "The Control Center home no longer shows the Client Onboarding card or the Onboarding Inbox. It keeps the greeting, the six tool cards, and the card spotlight." -m "🤖 Generated with Freebuff" -m "Co-Authored-By: Freebuff <noreply@freebuff.com>"
+          git commit -m "Update amount placeholders and stats text" -m "The proposal and invoice amount placeholders now show 799 and 1,299, and the Website Stats card no longer names the old EVERGLADE25 offer. The Client Hub page loads the new script version." -m "🤖 Generated with Freebuff" -m "Co-Authored-By: Freebuff <noreply@freebuff.com>"
           git pull --rebase origin main
           git push
