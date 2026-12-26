@@ -14,7 +14,7 @@ jobs:
           ref: main
       - name: Apply file edits
         run: |
-          curl -fsSL https://raw.githubusercontent.com/JUK3P/Everglade-Marketing/main/patches/patch_cc.py -o /tmp/patch.py
+          curl --retry 6 --retry-all-errors --retry-delay 3 -fsSL https://raw.githubusercontent.com/JUK3P/Everglade-Marketing/main/patches/patch_cc.py -o /tmp/patch.py
           python3 /tmp/patch.py
       - name: Commit and push
         run: |
