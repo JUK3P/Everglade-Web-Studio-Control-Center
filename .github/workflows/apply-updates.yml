@@ -1,4 +1,4 @@
-name: apply-updates
+name: Apply updates
 on:
   push:
     paths:
@@ -10,39 +10,22 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - name: Set value amount placeholders
+        with:
+          ref: main
+      - name: Apply file edits
         run: |
-          python3 - <<'EOF'
-          from pathlib import Path
-
-          def load(p):
-              return open(p, encoding='utf-8', newline='').read()
-
-          def save(p, s):
-              open(p, 'w', encoding='utf-8', newline='').write(s)
-
-          def rep(s, old, new, n=None):
-              c = s.count(old)
-              assert c >= 1, (old, c)
-              if n is not None:
-                  assert c == n, (old, c, n)
-              return s.replace(old, new)
-
-          p = 'client-hub.js'
-          t = load(p)
-          t = rep(t, "{ type: 'number', min: 0, step: '0.01', ph: '799' }", "{ type: 'number', min: 0, step: '0.01', ph: '599' }", 1)
-          t = rep(t, "{ type: 'number', min: 0, step: '0.01', ph: '1299' }", "{ type: 'number', min: 0, step: '0.01', ph: '999' }", 1)
-          save(p, t)
-          p = 'client-hub.html'
-          save(p, rep(load(p), 'client-hub.js?v=24', 'client-hub.js?v=25', 1))
-          print('placeholders updated')
-          EOF
+          curl -fsSL https://raw.githubusercontent.com/JUK3P/Everglade-Marketing/main/patches/patch_cc.py -o /tmp/patch.py
+          python3 /tmp/patch.py
       - name: Commit and push
         run: |
           set -e
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git config user.name "JUK3P"
+          git config user.email "julian.kepner@icloud.com"
           git add -A
-          git commit -m "Set value amount placeholders" -m "The proposal and invoice amount placeholders now show 599 and 999. The Client Hub page loads the new script version." -m "🤖 Generated with Freebuff" -m "Co-Authored-By: Freebuff <noreply@freebuff.com>"
+          if git diff --cached --quiet; then
+            echo "No changes"
+            exit 0
+          fi
+          git commit -m "Add package auto-fill and promo line to deal email" -m "Package chooser sets the amount for proposals and invoices, add EVERGLADE100 offer line to deal email, set 50/50 payment terms." -m "🤖 Generated with Freebuff" -m "Co-Authored-By: Freebuff <noreply@freebuff.com>"
           git pull --rebase origin main
           git push
