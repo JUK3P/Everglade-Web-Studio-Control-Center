@@ -683,8 +683,8 @@ function renderFinanceStats(list, rangeLabel) {
         { key: "income", label: "Income", value: formatMoney(t.income), sub: incomeCount + (incomeCount === 1 ? " payment" : " payments"), tone: "income" },
         { key: "expenses", label: "Expenses", value: formatMoney(t.expenses), sub: expenseCount + (expenseCount === 1 ? " expense" : " expenses"), tone: "expense" },
         { key: "profit", label: "Profit", value: formatMoney(t.profit), sub: t.profit < 0 ? "Loss for " + rangeLabel.toLowerCase() : "Income minus expenses", tone: t.profit < 0 ? "expense" : "profit" },
-        { key: "tax", label: "Tax set-aside", value: formatMoney(t.tax), sub: taxRate + "% of profit", tone: "tax" },
-        { key: "after-tax", label: "After-tax profit", value: formatMoney(t.afterTax), sub: "Profit minus tax set-aside", tone: "profit" }
+        { key: "tax", label: "Tithe set-aside", value: formatMoney(t.tax), sub: taxRate + "% of profit", tone: "tax" },
+        { key: "after-tax", label: "After-tithe profit", value: formatMoney(t.afterTax), sub: "Profit minus tithe set-aside", tone: "profit" }
     ];
     finStatsEl.innerHTML = stats.map((s) =>
         '<div class="rt-fin-stat" data-stat="' + s.key + '">' +
@@ -1732,7 +1732,7 @@ async function submitTaxRate(event) {
     const raw = taxRateInput ? taxRateInput.value.trim() : "";
     const n = Number(raw);
     if (raw === "" || !isFinite(n) || n < 0 || n > 100) {
-        showError(taxErrorEl, "Enter a tax rate from 0 to 100.");
+        showError(taxErrorEl, "Enter a tithe rate from 0 to 100.");
         if (taxRateInput) taxRateInput.focus();
         return;
     }
@@ -1743,9 +1743,9 @@ async function submitTaxRate(event) {
         taxRate = rate;
         queuedCloudGoals = null;
         renderFinance();
-        setFinanceStatus("Tax rate saved.", false);
+        setFinanceStatus("Tithe rate saved.", false);
     } catch (err) {
-        console.error("Revenue Tracker tax save failed:", err);
+        console.error("Revenue Tracker tithe save failed:", err);
         showError(taxErrorEl, financeSaveErrorMessage(err));
     } finally {
         entrySaving = false;
