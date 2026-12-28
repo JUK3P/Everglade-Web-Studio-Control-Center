@@ -806,6 +806,541 @@
 }
 
 /* =====================================
+   BUSINESS FINANCES
+===================================== */
+
+.rt-finances {
+    margin-bottom: 22px;
+    padding: 24px 26px;
+    border: 1px solid var(--line);
+    border-radius: 16px;
+    background: var(--card);
+    box-shadow: var(--shadow-soft);
+}
+
+.rt-fin-head {
+    align-items: flex-end;
+}
+
+.rt-fin-tools {
+    display: flex;
+    align-items: flex-end;
+    gap: 10px;
+    flex-wrap: wrap;
+}
+
+.rt-fin-tools .field {
+    min-width: 172px;
+}
+
+.rt-select {
+    width: 100%;
+    padding: 12px 14px;
+    border: 1px solid rgba(16, 36, 27, 0.2);
+    border-radius: 8px;
+    background: var(--card-strong);
+    color: var(--ink);
+    font-family: var(--font-body);
+    font-size: 14px;
+    font-weight: 500;
+    line-height: 1.4;
+    cursor: pointer;
+    transition: border-color 0.2s ease, box-shadow 0.2s ease;
+}
+
+.rt-select:focus {
+    outline: none;
+    border-color: var(--green);
+    box-shadow: 0 0 0 3px rgba(14, 138, 98, 0.12);
+}
+
+.rt-export-btn {
+    padding: 12px 16px;
+    white-space: nowrap;
+}
+
+.rt-fin-status {
+    min-height: 18px;
+    margin: 2px 0 10px;
+    color: var(--green-deep);
+    font-size: 12px;
+    font-weight: 700;
+    line-height: 1.5;
+}
+
+.rt-fin-status:empty {
+    display: none;
+}
+
+.rt-fin-status.is-error {
+    color: var(--danger);
+}
+
+.rt-fin-stats {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+    gap: 10px;
+    margin-bottom: 20px;
+}
+
+.rt-fin-stat {
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+    min-width: 0;
+    padding: 14px 15px;
+    border: 1px solid var(--line-soft);
+    border-radius: 12px;
+    background: var(--paper);
+}
+
+.rt-fin-stat-label {
+    color: var(--muted);
+    font-size: 9.5px;
+    font-weight: 800;
+    letter-spacing: 0.1em;
+    line-height: 1.4;
+    text-transform: uppercase;
+}
+
+.rt-fin-stat-value {
+    color: var(--ink);
+    font-family: var(--font-display);
+    font-size: clamp(21px, 2.2vw, 26px);
+    font-weight: 600;
+    letter-spacing: -0.02em;
+    line-height: 1.15;
+    overflow-wrap: anywhere;
+}
+
+.rt-fin-stat-value.is-income {
+    color: var(--green-deep);
+}
+
+.rt-fin-stat-value.is-expense {
+    color: var(--danger);
+}
+
+.rt-fin-stat-value.is-tax {
+    color: var(--amber);
+}
+
+.rt-fin-stat-sub {
+    color: var(--muted-2);
+    font-size: 10.5px;
+    font-weight: 600;
+    line-height: 1.45;
+}
+
+.rt-fin-chart-wrap {
+    padding-top: 18px;
+    border-top: 1px solid var(--line-soft);
+}
+
+.rt-fin-chart-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px 16px;
+    flex-wrap: wrap;
+    margin-bottom: 8px;
+}
+
+.rt-fin-chart-head h3 {
+    font-size: 18px;
+    font-weight: 600;
+    letter-spacing: -0.015em;
+    line-height: 1.2;
+}
+
+.rt-fin-legend {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    flex-wrap: wrap;
+    color: var(--muted);
+    font-size: 11px;
+    font-weight: 700;
+    line-height: 1.4;
+}
+
+.rt-fin-legend span {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+}
+
+.rt-fin-dot {
+    display: inline-block;
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+}
+
+.rt-fin-dot.is-income {
+    background: var(--green);
+}
+
+.rt-fin-dot.is-expense {
+    background: #C07A55;
+}
+
+.rt-fin-dot.is-profit {
+    background: var(--ink-2);
+}
+
+.rt-fin-chart {
+    min-height: 190px;
+}
+
+.rt-fin-chart-empty {
+    padding: 26px 0;
+    color: var(--muted);
+    font-size: 13px;
+    line-height: 1.6;
+}
+
+.rt-fin-plot {
+    padding: 8px 6px 0;
+}
+
+.rt-fin-groups {
+    display: grid;
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+    gap: 10px;
+    align-items: end;
+}
+
+.rt-fin-group {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    min-width: 0;
+}
+
+.rt-fin-bars {
+    display: flex;
+    align-items: flex-end;
+    justify-content: center;
+    gap: 3px;
+    height: 160px;
+    padding: 0 4px;
+    border-bottom: 1px solid var(--line-soft);
+}
+
+.rt-fin-bar {
+    display: block;
+    width: clamp(6px, 22%, 14px);
+    min-height: 2px;
+    border-radius: 4px 4px 2px 2px;
+    transition: height 0.4s cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+
+.rt-fin-bar.is-income {
+    background: var(--green);
+}
+
+.rt-fin-bar.is-expense {
+    background: #C07A55;
+}
+
+.rt-fin-bar.is-profit {
+    background: var(--ink-2);
+}
+
+.rt-fin-bar.is-zero {
+    height: 2px !important;
+    opacity: 0.25;
+}
+
+.rt-fin-xlabel {
+    color: var(--muted);
+    font-size: 11px;
+    font-weight: 700;
+    line-height: 1.35;
+    text-align: center;
+}
+
+.rt-fin-foot {
+    margin-top: 18px;
+    padding-top: 16px;
+    border-top: 1px solid var(--line-soft);
+}
+
+.rt-tax-form {
+    display: flex;
+    align-items: flex-end;
+    gap: 10px;
+    flex-wrap: wrap;
+}
+
+.rt-tax-form .field {
+    width: 170px;
+    max-width: 100%;
+}
+
+.rt-tax-save {
+    padding: 12px 16px;
+    white-space: nowrap;
+}
+
+.rt-tax-error {
+    flex-basis: 100%;
+    margin-top: 0;
+}
+
+/* =====================================
+   ENTRY FORM
+===================================== */
+
+.rt-entry-add {
+    margin-bottom: 26px;
+}
+
+.rt-entry-form-head {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 12px 16px;
+}
+
+.rt-entry-form-head h2 {
+    font-size: 26px;
+    font-weight: 600;
+    letter-spacing: -0.022em;
+    line-height: 1.12;
+}
+
+.entry-form {
+    display: grid;
+    grid-template-columns: repeat(12, minmax(0, 1fr));
+    gap: 14px;
+    align-items: end;
+    margin-top: 18px;
+}
+
+.entry-form .rt-col-2 {
+    grid-column: span 2;
+}
+
+.entry-form .rt-field-wide {
+    grid-column: span 4;
+}
+
+.entry-form .rt-entry-recurring-toggle,
+.entry-form .rt-entry-recurring-opt {
+    grid-column: span 3;
+}
+
+#entry-submit {
+    grid-column: span 3;
+    width: 100%;
+}
+
+.entry-form .field .rt-check-label {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-height: 46px;
+    padding: 0 12px;
+    border: 1px solid rgba(16, 36, 27, 0.2);
+    border-radius: 8px;
+    background: var(--card-strong);
+    color: var(--ink);
+    font-size: 13px;
+    font-weight: 600;
+    line-height: 1.35;
+    letter-spacing: 0;
+    text-transform: none;
+    cursor: pointer;
+    margin-bottom: 0;
+}
+
+.rt-check-label input[type="checkbox"] {
+    width: 16px;
+    height: 16px;
+    flex: 0 0 auto;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    box-shadow: none;
+    accent-color: var(--green);
+    cursor: pointer;
+}
+
+/* =====================================
+   RECURRING + ENTRY LISTS
+===================================== */
+
+.rt-recurring-section,
+.rt-entries-section {
+    padding-bottom: 26px;
+}
+
+.rt-recurring-list,
+.rt-entry-list {
+    display: grid;
+    gap: 10px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.rt-entry-list {
+    margin-top: 2px;
+}
+
+.rt-recurring-item {
+    padding: 16px 18px;
+    border: 1px solid var(--line);
+    border-radius: 14px;
+    background: var(--card);
+    box-shadow: var(--shadow-soft);
+    animation: rise 0.35s cubic-bezier(0.2, 0.7, 0.2, 1) both;
+}
+
+.rt-recurring-top {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 12px 16px;
+}
+
+.rt-recurring-main {
+    min-width: 0;
+}
+
+.rt-recurring-main strong {
+    display: block;
+    font-family: var(--font-display);
+    font-size: 19px;
+    font-weight: 600;
+    letter-spacing: -0.015em;
+    line-height: 1.2;
+    overflow-wrap: anywhere;
+}
+
+.rt-recurring-main p,
+.rt-recurring-next {
+    margin-top: 4px;
+    color: var(--muted);
+    font-size: 12px;
+    font-weight: 600;
+    line-height: 1.5;
+}
+
+.rt-recurring-actions {
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+    margin-top: 12px;
+}
+
+.rt-entry-item {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto auto;
+    align-items: center;
+    gap: 10px 16px;
+    padding: 14px 18px;
+    border: 1px solid var(--line);
+    border-radius: 14px;
+    background: var(--card);
+    box-shadow: var(--shadow-soft);
+    animation: rise 0.35s cubic-bezier(0.2, 0.7, 0.2, 1) both;
+}
+
+.rt-entry-main {
+    min-width: 0;
+}
+
+.rt-entry-title {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+}
+
+.rt-entry-title strong {
+    font-size: 15px;
+    font-weight: 700;
+    line-height: 1.35;
+    overflow-wrap: anywhere;
+}
+
+.rt-entry-chip {
+    display: inline-flex;
+    align-items: center;
+    padding: 3px 8px;
+    border-radius: 999px;
+    font-size: 9px;
+    font-weight: 800;
+    letter-spacing: 0.08em;
+    line-height: 1.4;
+    text-transform: uppercase;
+    white-space: nowrap;
+}
+
+.rt-entry-chip.is-income {
+    background: var(--lime-soft);
+    color: var(--green-deep);
+}
+
+.rt-entry-chip.is-expense {
+    background: var(--danger-soft);
+    color: var(--danger);
+}
+
+.rt-entry-meta {
+    margin-top: 4px;
+    color: var(--muted);
+    font-size: 11.5px;
+    font-weight: 600;
+    line-height: 1.5;
+}
+
+.rt-entry-rec {
+    display: inline-block;
+    margin-left: 4px;
+    padding: 2px 7px;
+    border-radius: 999px;
+    background: var(--paper-2);
+    color: var(--muted);
+    font-size: 10px;
+    font-weight: 800;
+    line-height: 1.45;
+    white-space: nowrap;
+}
+
+.rt-entry-amount {
+    font-family: var(--font-display);
+    font-size: 20px;
+    font-weight: 600;
+    letter-spacing: -0.015em;
+    line-height: 1.2;
+    white-space: nowrap;
+}
+
+.rt-entry-amount.is-income {
+    color: var(--green-deep);
+}
+
+.rt-entry-amount.is-expense {
+    color: var(--danger);
+}
+
+.rt-entry-actions {
+    display: flex;
+    gap: 6px;
+    flex-shrink: 0;
+}
+
+.rt-entry-actions .goal-btn {
+    padding: 7px 11px;
+    font-size: 11px;
+}
+
+/* =====================================
    RESPONSIVE
 ===================================== */
 
@@ -931,6 +1466,129 @@
     .rt-modal-actions .goal-btn {
         width: 100%;
         padding: 13px 16px;
+    }
+}
+
+@media (max-width: 900px) {
+    .entry-form {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .entry-form .rt-col-2,
+    .entry-form .rt-field-wide,
+    .entry-form .rt-entry-recurring-toggle,
+    .entry-form .rt-entry-recurring-opt {
+        grid-column: auto;
+    }
+
+    #entry-submit {
+        grid-column: 1 / -1;
+    }
+}
+
+@media (max-width: 700px) {
+    .rt-finances {
+        padding: 20px;
+        margin-bottom: 20px;
+    }
+
+    .rt-fin-head {
+        flex-direction: column;
+        align-items: stretch;
+        gap: 12px;
+    }
+
+    .rt-fin-tools {
+        width: 100%;
+    }
+
+    .rt-fin-tools .field {
+        flex: 1 1 160px;
+        min-width: 0;
+    }
+
+    .rt-export-btn {
+        padding: 12px 14px;
+    }
+
+    .rt-fin-stats {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .rt-fin-stat:last-child {
+        grid-column: 1 / -1;
+    }
+
+    .rt-fin-bars {
+        height: 130px;
+    }
+
+    .rt-fin-groups {
+        gap: 6px;
+    }
+
+    .rt-fin-legend {
+        gap: 10px;
+        font-size: 10.5px;
+    }
+
+    .rt-tax-form .field {
+        flex: 1 1 150px;
+        width: auto;
+    }
+
+    .rt-tax-save {
+        padding: 12px 14px;
+    }
+
+    .rt-entry-form-head {
+        flex-direction: column;
+        align-items: stretch;
+    }
+
+    .entry-form {
+        grid-template-columns: 1fr;
+        gap: 12px;
+    }
+
+    .entry-form .field input,
+    .entry-form .field select,
+    .rt-select,
+    #tax-rate {
+        font-size: 16px;
+    }
+
+    .entry-form .field .rt-check-label {
+        font-size: 15px;
+    }
+
+    .rt-recurring-top {
+        flex-direction: column;
+        gap: 6px;
+    }
+
+    .rt-recurring-actions .goal-btn {
+        flex: 1;
+        padding: 11px 10px;
+    }
+
+    .rt-entry-item {
+        grid-template-columns: minmax(0, 1fr) auto;
+        padding: 14px 16px;
+    }
+
+    .rt-entry-actions {
+        grid-column: 1 / -1;
+        width: 100%;
+    }
+
+    .rt-entry-actions .goal-btn {
+        flex: 1;
+        padding: 10px;
+    }
+
+    .rt-entry-amount {
+        font-size: 18px;
     }
 }
 

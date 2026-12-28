@@ -15,6 +15,19 @@ const OLD_STORAGE_KEY = "evergladeMoneyGoals";
 const COLLECTION = "revenue";
 const MAX_AMOUNT = 1000000000;
 const EMAIL_RE = /^\S+@\S+\.\S+$/;
+const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
+
+const ENTRY_TYPES = [
+    { id: "income", label: "Income" },
+    { id: "expense", label: "Expense" }
+];
+const INCOME_CATEGORIES = ["Project payment", "Care plan", "Deposit", "Other"];
+const EXPENSE_CATEGORIES = ["Software", "Domain", "Hosting", "Equipment", "Contractor", "Other"];
+const RECURRING_INTERVALS = [
+    { id: "monthly", label: "Monthly", months: 1 },
+    { id: "quarterly", label: "Quarterly", months: 3 },
+    { id: "yearly", label: "Yearly", months: 12 }
+];
 
 const $ = (id) => document.getElementById(id);
 
@@ -63,6 +76,43 @@ const moneySubmitBtn = $("money-submit");
 const moneyAddIcon = $("money-icon-add");
 const moneyTakeIcon = $("money-icon-take");
 
+const finMonthEl = $("fin-month");
+const finStatsEl = $("fin-stats");
+const finChartEl = $("fin-chart");
+const financeStatusEl = $("finance-status");
+const exportEntriesBtn = $("export-entries");
+const taxForm = $("tax-form");
+const taxRateInput = $("tax-rate");
+const taxErrorEl = $("tax-error");
+const entryForm = $("entry-form");
+const entryFormTitleEl = $("entry-form-title");
+const entryTypeEl = $("entry-type");
+const entryDateEl = $("entry-date");
+const entryLabelEl = $("entry-label");
+const entryCategoryEl = $("entry-category");
+const entryAmountEl = $("entry-amount");
+const entryRecurringEl = $("entry-recurring");
+const entryRecurringField = $("entry-recurring-field");
+const entryIntervalEl = $("entry-interval");
+const entryIntervalField = $("entry-interval-field");
+const entryNextDateEl = $("entry-nextdate");
+const entryNextDateField = $("entry-nextdate-field");
+const entryCancelBtn = $("entry-cancel");
+const entrySubmitBtn = $("entry-submit");
+const entryErrorEl = $("entry-error");
+const entriesListEl = $("entries-list");
+const entriesEmptyEl = $("entries-empty");
+const entriesSummaryEl = $("entries-summary");
+const entriesErrorEl = $("entries-error");
+const recurringListEl = $("recurring-list");
+const recurringEmptyEl = $("recurring-empty");
+const recurringSummaryEl = $("recurring-summary");
+const entryDeleteModal = $("entry-delete-modal");
+const entryDeleteTitleEl = $("entry-delete-title");
+const entryDeleteTextEl = $("entry-delete-text");
+const entryDeleteCancelBtn = $("entry-delete-cancel");
+const entryDeleteConfirmBtn = $("entry-delete-confirm");
+
 let goals = [];
 let editingId = null;
 let currentUid = null;
@@ -79,6 +129,15 @@ let moneyMode = "add";
 let moneyGoalId = null;
 let moneyReturnFocus = null;
 let savingsLog = [];
+let entries = [];
+let taxRate = 25;
+let monthFilter = "this";
+let editingEntryId = null;
+let entrySaving = false;
+let pendingEntryDeleteId = null;
+let pendingEntryDeleteResolve = null;
+let pendingEntryDeleteReturnFocus = null;
+let financeStatusTimer = null;
 
 /* ---------- small helpers ---------- */
 
@@ -154,6 +213,194 @@ function loadLocalGoals() {
     } catch (e) {
         return [];
     }
+}
+
+/* ---------- business finances helpers ---------- */
+
+function escapeHtml(value) {
+    return String(value == null ? "" : value).replace(/[&<>"']/g, (ch) => {
+        if (ch === "&") return "&amp;";
+        if (ch === "<") return "&lt;";
+        if (ch === ">") return "&gt;";
+        if (ch === '"') return "&quot;";
+        return "&#39;";
+    });
+}
+
+function pad2(n) {
+    return n < 10 ? "0" + n : String(n);
+}
+
+function todayStr() {
+    const d = new Date();
+    return d.getFullYear() + "-" + pad2(d.getMonth() + 1) + "-" + pad2(d.getDate());
+}
+
+function isDateStr(value) {
+    const s = String(value || "");
+    if (!DATE_RE.test(s)) return false;
+    const parts = s.split("-");
+    const d = new Date(Number(parts[0]), Number(parts[1]) - 1, Number(parts[2]));
+    return d.getFullYear() === Number(parts[0]) && d.getMonth() === Number(parts[1]) - 1 && d.getDate() === Number(parts[2]);
+}
+
+function parseDateStr(value) {
+    const parts = String(value).split("-");
+    return new Date(Number(parts[0]), Number(parts[1]) - 1, Number(parts[2]));
+}
+
+function formatEntryDate(value) {
+    if (!isDateStr(value)) return "";
+    try {
+        return parseDateStr(value).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" });
+    } catch (e) {
+        return String(value);
+    }
+}
+
+function formatMonthKey(key) {
+    if (!/^\d{4}-\d{2}$/.test(String(key || ""))) return "";
+    const parts = key.split("-");
+    const d = new Date(Number(parts[0]), Number(parts[1]) - 1, 1);
+    try {
+        return d.toLocaleDateString("en-US", { month: "long", year: "numeric" });
+    } catch (e) {
+        return key;
+    }
+}
+
+function shiftMonthKey(key, delta) {
+    const parts = String(key).split("-");
+    const d = new Date(Number(parts[0]), Number(parts[1]) - 1 + delta, 1);
+    return d.getFullYear() + "-" + pad2(d.getMonth() + 1);
+}
+
+function currentMonthKey() {
+    return todayStr().slice(0, 7);
+}
+
+function addIntervalToDate(dateStr, interval) {
+    const info = RECURRING_INTERVALS.find((item) => item.id === interval) || RECURRING_INTERVALS[0];
+    const base = isDateStr(dateStr) ? parseDateStr(dateStr) : parseDateStr(todayStr());
+    const targetMonth = base.getMonth() + info.months;
+    const year = base.getFullYear() + Math.floor(targetMonth / 12);
+    const month = ((targetMonth % 12) + 12) % 12;
+    const lastDay = new Date(year, month + 1, 0).getDate();
+    const day = Math.min(base.getDate(), lastDay);
+    return year + "-" + pad2(month + 1) + "-" + pad2(day);
+}
+
+function intervalInfo(id) {
+    return RECURRING_INTERVALS.find((item) => item.id === id) || null;
+}
+
+function categoriesFor(type) {
+    return type === "expense" ? EXPENSE_CATEGORIES : INCOME_CATEGORIES;
+}
+
+function normalizeTaxRate(value) {
+    if (value === undefined || value === null || value === "") return 25;
+    const n = Number(value);
+    if (!isFinite(n) || n < 0 || n > 100) return 25;
+    return Math.round(n * 100) / 100;
+}
+
+function normalizeEntry(raw) {
+    if (!raw || typeof raw !== "object") return null;
+    const type = raw.type === "expense" ? "expense" : raw.type === "income" ? "income" : null;
+    if (!type) return null;
+    const label = String(raw.label || "").trim().slice(0, 80);
+    const amount = parseAmount(raw.amount);
+    if (!label || amount === null) return null;
+    const categories = categoriesFor(type);
+    const category = categories.indexOf(raw.category) !== -1 ? raw.category : categories[categories.length - 1];
+    const recurring = type === "income" && (raw.recurring === true || raw.recurring === "true");
+    const info = recurring ? intervalInfo(raw.interval) : null;
+    return {
+        id: String(raw.id || makeId()),
+        type: type,
+        date: isDateStr(raw.date) ? raw.date : todayStr(),
+        label: label,
+        category: category,
+        amount: amount,
+        recurring: recurring,
+        interval: info ? info.id : (recurring ? "monthly" : ""),
+        nextDate: recurring && isDateStr(raw.nextDate) ? raw.nextDate : ""
+    };
+}
+
+function normalizeEntries(raw) {
+    if (!Array.isArray(raw)) return [];
+    const out = [];
+    const seen = {};
+    raw.forEach((item) => {
+        const entry = normalizeEntry(item);
+        if (!entry || seen[entry.id]) return;
+        seen[entry.id] = true;
+        out.push(entry);
+    });
+    return out;
+}
+
+function sameEntries(a, b) {
+    try {
+        return JSON.stringify(a) === JSON.stringify(b);
+    } catch (e) {
+        return false;
+    }
+}
+
+function financeSaveErrorMessage(err) {
+    if (err && err.code === "permission-denied") {
+        return "Could not save. Firestore blocked the write. Check the revenue rule in Firebase Console (Firestore → Rules).";
+    }
+    return "Could not save your finances. Check your internet connection and try again.";
+}
+
+function setFinanceStatus(message, isError) {
+    if (!financeStatusEl) return;
+    financeStatusEl.textContent = message || "";
+    financeStatusEl.classList.toggle("is-error", !!isError);
+    if (financeStatusTimer) clearTimeout(financeStatusTimer);
+    if (message) {
+        financeStatusTimer = setTimeout(() => {
+            if (financeStatusEl) financeStatusEl.textContent = "";
+        }, 4500);
+    }
+}
+
+function populateCategorySelect(type, selected) {
+    if (!entryCategoryEl) return;
+    const options = categoriesFor(type);
+    entryCategoryEl.innerHTML = options.map((cat) =>
+        '<option value="' + escapeHtml(cat) + '"' + (cat === selected ? " selected" : "") + ">" + escapeHtml(cat) + "</option>"
+    ).join("");
+    if (!selected || options.indexOf(selected) === -1) entryCategoryEl.value = options[0];
+}
+
+function syncRecurringFields() {
+    const isIncome = !entryTypeEl || entryTypeEl.value === "income";
+    const recurring = isIncome && !!(entryRecurringEl && entryRecurringEl.checked);
+    if (entryRecurringField) entryRecurringField.hidden = !isIncome;
+    if (entryRecurringEl && !isIncome) entryRecurringEl.checked = false;
+    if (entryIntervalField) entryIntervalField.hidden = !recurring;
+    if (entryNextDateField) entryNextDateField.hidden = !recurring;
+}
+
+function resetEntryForm() {
+    editingEntryId = null;
+    if (entryForm) entryForm.reset();
+    if (entryTypeEl) entryTypeEl.value = "income";
+    if (entryDateEl) entryDateEl.value = todayStr();
+    if (entryRecurringEl) entryRecurringEl.checked = false;
+    if (entryIntervalEl) entryIntervalEl.value = "monthly";
+    if (entryNextDateEl) entryNextDateEl.value = "";
+    populateCategorySelect("income", "");
+    syncRecurringFields();
+    if (entryFormTitleEl) entryFormTitleEl.textContent = "Add income or expense";
+    if (entrySubmitBtn) entrySubmitBtn.textContent = "Add entry";
+    if (entryCancelBtn) entryCancelBtn.hidden = true;
+    showError(entryErrorEl, "");
 }
 
 /* ---------- views ---------- */
@@ -371,6 +618,203 @@ function renderSavingsChart() {
     savingsChartEl.innerHTML = html;
 }
 
+/* ---------- business finances rendering ---------- */
+
+function roundMoney(n) {
+    return Math.round((Number(n) || 0) * 100) / 100;
+}
+
+function monthTotals(list) {
+    const income = roundMoney(list.filter((e) => e.type === "income").reduce((s, e) => s + e.amount, 0));
+    const expenses = roundMoney(list.filter((e) => e.type === "expense").reduce((s, e) => s + e.amount, 0));
+    const profit = roundMoney(income - expenses);
+    const tax = roundMoney(Math.max(0, profit) * taxRate / 100);
+    const afterTax = roundMoney(profit - tax);
+    return { income, expenses, profit, tax, afterTax };
+}
+
+function filteredEntries() {
+    const now = currentMonthKey();
+    if (monthFilter === "all") return entries.slice();
+    let key = monthFilter;
+    if (monthFilter === "this") key = now;
+    else if (monthFilter === "last") key = shiftMonthKey(now, -1);
+    return entries.filter((e) => String(e.date || "").slice(0, 7) === key);
+}
+
+function rangeLabelFor(filter) {
+    if (filter === "this") return "This month";
+    if (filter === "last") return "Last month";
+    if (filter === "all") return "All time";
+    return formatMonthKey(filter) || "Selected month";
+}
+
+function renderMonthOptions() {
+    if (!finMonthEl) return;
+    const now = currentMonthKey();
+    const keys = {};
+    for (let i = 0; i < 12; i++) keys[shiftMonthKey(now, -i)] = true;
+    entries.forEach((e) => {
+        const key = String(e.date || "").slice(0, 7);
+        if (/^\d{4}-\d{2}$/.test(key)) keys[key] = true;
+    });
+    const sorted = Object.keys(keys).sort().reverse();
+    if (monthFilter !== "this" && monthFilter !== "last" && monthFilter !== "all" && sorted.indexOf(monthFilter) === -1) {
+        monthFilter = "this";
+    }
+    let html = '<option value="this">This month</option>' +
+        '<option value="last">Last month</option>' +
+        '<option value="all">All time</option>';
+    sorted.forEach((key) => {
+        html += '<option value="' + escapeHtml(key) + '">' + escapeHtml(formatMonthKey(key)) + '</option>';
+    });
+    finMonthEl.innerHTML = html;
+    finMonthEl.value = monthFilter;
+}
+
+function renderFinanceStats(list, rangeLabel) {
+    if (!finStatsEl) return;
+    const t = monthTotals(list);
+    const incomeCount = list.filter((e) => e.type === "income").length;
+    const expenseCount = list.filter((e) => e.type === "expense").length;
+    const stats = [
+        { key: "income", label: "Income", value: formatMoney(t.income), sub: incomeCount + (incomeCount === 1 ? " payment" : " payments"), tone: "income" },
+        { key: "expenses", label: "Expenses", value: formatMoney(t.expenses), sub: expenseCount + (expenseCount === 1 ? " expense" : " expenses"), tone: "expense" },
+        { key: "profit", label: "Profit", value: formatMoney(t.profit), sub: t.profit < 0 ? "Loss for " + rangeLabel.toLowerCase() : "Income minus expenses", tone: t.profit < 0 ? "expense" : "profit" },
+        { key: "tax", label: "Tax set-aside", value: formatMoney(t.tax), sub: taxRate + "% of profit", tone: "tax" },
+        { key: "after-tax", label: "After-tax profit", value: formatMoney(t.afterTax), sub: "Profit minus tax set-aside", tone: "profit" }
+    ];
+    finStatsEl.innerHTML = stats.map((s) =>
+        '<div class="rt-fin-stat" data-stat="' + s.key + '">' +
+        '<span class="rt-fin-stat-label">' + escapeHtml(s.label) + '</span>' +
+        '<span class="rt-fin-stat-value is-' + s.tone + '">' + escapeHtml(s.value) + '</span>' +
+        '<span class="rt-fin-stat-sub">' + escapeHtml(rangeLabel + " · " + s.sub) + '</span>' +
+        '</div>'
+    ).join("");
+}
+
+function renderFinanceChart() {
+    if (!finChartEl) return;
+    const now = currentMonthKey();
+    const months = [];
+    for (let i = 5; i >= 0; i--) {
+        const key = shiftMonthKey(now, -i);
+        const d = parseDateStr(key + "-01");
+        const list = entries.filter((e) => String(e.date || "").slice(0, 7) === key);
+        const t = monthTotals(list);
+        months.push({
+            key: key,
+            label: d.toLocaleDateString("en-US", { month: "short" }),
+            income: t.income,
+            expenses: t.expenses,
+            profit: t.profit
+        });
+    }
+
+    if (entries.length === 0) {
+        finChartEl.innerHTML = '<p class="rt-fin-chart-empty">Add an entry to see your 6-month trend.</p>';
+        return;
+    }
+
+    const max = Math.max.apply(null, months.reduce((all, m) => all.concat([m.income, m.expenses, Math.max(0, m.profit)]), [1]));
+    const aria = "Income, expenses and profit over the last 6 months: " + months.map((m) =>
+        m.label + ": income " + formatMoney(m.income) + ", expenses " + formatMoney(m.expenses) + ", profit " + formatMoney(m.profit)
+    ).join("; ") + ".";
+
+    const bar = (kind, value, label) => {
+        const pct = value > 0 ? Math.max(2, Math.round((value / max) * 100)) : 0;
+        return '<span class="rt-fin-bar is-' + kind + (value <= 0 ? ' is-zero' : '') + '" style="height:' + pct + '%" title="' + escapeHtml(label + ": " + formatMoney(value)) + '"></span>';
+    };
+
+    let html = '<div class="rt-fin-plot" role="img" aria-label="' + escapeHtml(aria) + '"><div class="rt-fin-groups">';
+    months.forEach((m) => {
+        html += '<div class="rt-fin-group">' +
+            '<div class="rt-fin-bars">' +
+            bar("income", m.income, "Income") +
+            bar("expense", m.expenses, "Expenses") +
+            bar("profit", m.profit, "Profit") +
+            '</div>' +
+            '<span class="rt-fin-xlabel">' + escapeHtml(m.label) + '</span>' +
+            '</div>';
+    });
+    html += '</div></div>';
+    finChartEl.innerHTML = html;
+}
+
+function renderRecurring() {
+    if (!recurringListEl) return;
+    const recurring = entries.filter((e) => e.type === "income" && e.recurring)
+        .sort((a, b) => a.label.localeCompare(b.label));
+    const mrr = roundMoney(recurring.reduce((total, e) => {
+        const info = intervalInfo(e.interval) || RECURRING_INTERVALS[0];
+        return total + e.amount / info.months;
+    }, 0));
+    if (recurringSummaryEl) recurringSummaryEl.textContent = "Monthly recurring revenue: " + formatMoney(mrr);
+    if (recurringEmptyEl) recurringEmptyEl.hidden = recurring.length > 0;
+
+    recurringListEl.innerHTML = recurring.map((entry) => {
+        const info = intervalInfo(entry.interval) || RECURRING_INTERVALS[0];
+        const monthly = roundMoney(entry.amount / info.months);
+        const amountLine = formatMoney(entry.amount) + " / " + info.label.toLowerCase();
+        return '<li class="rt-recurring-item" data-id="' + escapeHtml(entry.id) + '">' +
+            '<div class="rt-recurring-top">' +
+            '<div class="rt-recurring-main"><strong>' + escapeHtml(entry.label) + '</strong>' +
+            '<p>' + escapeHtml(entry.category) + ' · ' + escapeHtml(amountLine) +
+            (info.id === "monthly" ? "" : " · " + formatMoney(monthly) + " per month") + '</p></div>' +
+            '<span class="rt-entry-amount is-income">' + escapeHtml(formatMoney(entry.amount)) + '</span>' +
+            '</div>' +
+            '<p class="rt-recurring-next">' + (entry.nextDate ? "Next bill: " + escapeHtml(formatEntryDate(entry.nextDate)) : "No next bill date set") +
+            ' · Monthly value: ' + escapeHtml(formatMoney(monthly)) + '</p>' +
+            '<div class="rt-recurring-actions">' +
+            '<button type="button" class="goal-btn" data-action="log-recurring" data-id="' + escapeHtml(entry.id) + '">Log this payment</button>' +
+            '<button type="button" class="goal-btn" data-action="edit-entry" data-id="' + escapeHtml(entry.id) + '">Edit</button>' +
+            '</div></li>';
+    }).join("");
+}
+
+function renderEntriesList() {
+    if (!entriesListEl) return;
+    const sorted = entries.slice().sort((a, b) => {
+        const byDate = String(b.date || "").localeCompare(String(a.date || ""));
+        return byDate !== 0 ? byDate : String(b.id).localeCompare(String(a.id));
+    });
+    if (entriesEmptyEl) entriesEmptyEl.hidden = sorted.length > 0;
+    if (entriesSummaryEl) {
+        entriesSummaryEl.textContent = sorted.length === 0 ? "0 entries" : sorted.length === 1 ? "1 entry" : sorted.length + " entries";
+    }
+
+    entriesListEl.innerHTML = sorted.map((entry) => {
+        const info = intervalInfo(entry.interval);
+        const meta = [formatEntryDate(entry.date), entry.category];
+        const recText = entry.recurring && info
+            ? info.label + " · " + (entry.nextDate ? "next " + formatEntryDate(entry.nextDate) : "no next date")
+            : "";
+        const isIncome = entry.type === "income";
+        return '<li class="rt-entry-item is-' + entry.type + '" data-id="' + escapeHtml(entry.id) + '">' +
+            '<div class="rt-entry-main">' +
+            '<div class="rt-entry-title"><span class="rt-entry-chip is-' + entry.type + '">' + (isIncome ? "Income" : "Expense") + '</span>' +
+            '<strong>' + escapeHtml(entry.label) + '</strong></div>' +
+            '<p class="rt-entry-meta">' + escapeHtml(meta.join(" · ")) +
+            (recText ? ' <span class="rt-entry-rec">' + escapeHtml(recText) + '</span>' : '') + '</p>' +
+            '</div>' +
+            '<span class="rt-entry-amount is-' + entry.type + '">' + (isIncome ? "+" : "−") + escapeHtml(formatMoney(entry.amount)) + '</span>' +
+            '<div class="rt-entry-actions">' +
+            '<button type="button" class="goal-btn" data-action="edit-entry" data-id="' + escapeHtml(entry.id) + '" aria-label="Edit ' + escapeHtml(entry.label) + '">Edit</button>' +
+            '<button type="button" class="goal-btn goal-btn-danger" data-action="delete-entry" data-id="' + escapeHtml(entry.id) + '" aria-label="Delete ' + escapeHtml(entry.label) + '">Delete</button>' +
+            '</div></li>';
+    }).join("");
+}
+
+function renderFinance() {
+    renderMonthOptions();
+    const list = filteredEntries();
+    renderFinanceStats(list, rangeLabelFor(monthFilter));
+    renderFinanceChart();
+    renderRecurring();
+    renderEntriesList();
+    if (taxRateInput && document.activeElement !== taxRateInput) taxRateInput.value = String(taxRate);
+}
+
 function render() {
     listEl.textContent = "";
     emptyEl.hidden = goals.length > 0;
@@ -381,6 +825,7 @@ function render() {
 
     renderSummary();
     renderSavingsChart();
+    renderFinance();
 }
 
 function progressPercent(goal) {
@@ -601,6 +1046,15 @@ async function saveToCloud(nextGoals) {
     if (entry) savingsLog = savingsLog.concat([entry]);
 }
 
+async function saveFinanceToCloud(payload) {
+    const fb = await loadFirebase();
+    if (!currentUid) throw new Error("not-signed-in");
+    const ref = fb.dbMod.doc(fb.db, COLLECTION, currentUid);
+    await fb.dbMod.setDoc(ref, Object.assign({}, payload, {
+        updatedAt: fb.dbMod.serverTimestamp()
+    }), { merge: true });
+}
+
 /* ---------- live updates ---------- */
 
 function stopGoalsListener() {
@@ -614,7 +1068,7 @@ function endSave() {
     saving = false;
     const queued = queuedCloudGoals;
     queuedCloudGoals = null;
-    if (queued) applyIncomingGoals(queued.goals, queued.log);
+    if (queued) applyIncomingGoals(queued.goals, queued.log, queued.entries, queued.taxRate);
 }
 
 function captureEditDraft() {
@@ -646,15 +1100,22 @@ function restoreEditDraft(draft) {
     else if (draft.focus === "amount" && amountField) amountField.focus();
 }
 
-function applyIncomingGoals(cloudGoals, cloudLog) {
+function applyIncomingGoals(cloudGoals, cloudLog, cloudEntries, cloudTax) {
     const nextLog = cloudLog || savingsLog;
-    if (sameGoals(cloudGoals, goals) && sameSavingsLog(nextLog, savingsLog)) return;
+    const nextEntries = cloudEntries || entries;
+    const nextTax = cloudTax != null ? cloudTax : taxRate;
+    if (sameGoals(cloudGoals, goals) && sameSavingsLog(nextLog, savingsLog) &&
+        sameEntries(nextEntries, entries) && nextTax === taxRate) return;
     const draft = captureEditDraft();
     goals = cloudGoals;
     savingsLog = nextLog;
+    entries = nextEntries;
+    taxRate = nextTax;
     if (editingId && !goals.some((goal) => goal.id === editingId)) editingId = null;
+    if (editingEntryId && !entries.some((entry) => entry.id === editingEntryId)) resetEntryForm();
     syncDeleteModal();
     syncSavedWarning();
+    syncEntryDeleteModal();
     syncMoneyModal();
     render();
     restoreEditDraft(draft);
@@ -670,11 +1131,13 @@ function attachGoalsListener(fb, ref, uid) {
             const snapData = snap.exists() ? snap.data() : {};
             const cloudGoals = normalizeGoals(snapData.goals);
             const cloudLog = logFromDoc(snapData);
-            if (saving) {
-                queuedCloudGoals = { goals: cloudGoals, log: cloudLog };
+            const cloudEntries = normalizeEntries(snapData.entries);
+            const cloudTax = normalizeTaxRate(snapData.taxRate);
+            if (saving || entrySaving) {
+                queuedCloudGoals = { goals: cloudGoals, log: cloudLog, entries: cloudEntries, taxRate: cloudTax };
                 return;
             }
-            applyIncomingGoals(cloudGoals, cloudLog);
+            applyIncomingGoals(cloudGoals, cloudLog, cloudEntries, cloudTax);
         },
         (err) => {
             if (currentUid !== uid) return;
@@ -1044,6 +1507,284 @@ async function deleteGoal(id, trigger) {
     }
 }
 
+/* ---------- entries: add / edit / delete / recurring / tax / CSV ---------- */
+
+function setEntryFormBusy(busy) {
+    if (entrySubmitBtn) {
+        entrySubmitBtn.disabled = busy;
+        entrySubmitBtn.textContent = busy ? "Saving…" : editingEntryId ? "Save entry" : "Add entry";
+    }
+    if (entryCancelBtn) entryCancelBtn.disabled = busy;
+}
+
+function readEntryForm() {
+    const type = entryTypeEl && entryTypeEl.value === "expense" ? "expense" : "income";
+    const date = entryDateEl ? entryDateEl.value : "";
+    if (!isDateStr(date)) return { error: "Choose a valid date." };
+    const label = entryLabelEl ? entryLabelEl.value.trim() : "";
+    if (!label) return { error: "Enter a label for this entry." };
+    const category = entryCategoryEl ? entryCategoryEl.value : "";
+    if (categoriesFor(type).indexOf(category) === -1) return { error: "Choose a category." };
+    const amount = parseAmount(entryAmountEl ? entryAmountEl.value : "");
+    if (amount === null) return { error: "Enter an amount above $0." };
+    const recurring = type === "income" && !!(entryRecurringEl && entryRecurringEl.checked);
+    const interval = recurring && entryIntervalEl ? entryIntervalEl.value : "";
+    if (recurring && !intervalInfo(interval)) return { error: "Choose a billing interval." };
+    const nextDate = recurring && entryNextDateEl ? entryNextDateEl.value : "";
+    if (nextDate && !isDateStr(nextDate)) return { error: "Enter a valid next bill date." };
+    return {
+        record: {
+            type: type,
+            date: date,
+            label: label.slice(0, 80),
+            category: category,
+            amount: amount,
+            recurring: recurring,
+            interval: recurring ? interval : "",
+            nextDate: recurring ? nextDate : ""
+        }
+    };
+}
+
+async function submitEntry(event) {
+    event.preventDefault();
+    if (entrySaving) return;
+    showError(entryErrorEl, "");
+
+    const result = readEntryForm();
+    if (result.error) {
+        showError(entryErrorEl, result.error);
+        return;
+    }
+
+    const wasEditing = !!editingEntryId;
+    const rec = Object.assign({ id: editingEntryId || makeId() }, result.record);
+    const next = wasEditing
+        ? entries.map((entry) => entry.id === editingEntryId ? rec : entry)
+        : entries.concat([rec]);
+
+    entrySaving = true;
+    setEntryFormBusy(true);
+    try {
+        await saveFinanceToCloud({ entries: next });
+        entries = next;
+        queuedCloudGoals = null;
+        resetEntryForm();
+        render();
+        setFinanceStatus(wasEditing ? "Entry updated." : "Entry added.", false);
+    } catch (err) {
+        console.error("Revenue Tracker entry save failed:", err);
+        showError(entryErrorEl, financeSaveErrorMessage(err));
+    } finally {
+        entrySaving = false;
+        setEntryFormBusy(false);
+        endSave();
+    }
+}
+
+function startEditEntry(id) {
+    if (saving || entrySaving) return;
+    const entry = entries.find((item) => item.id === id);
+    if (!entry) return;
+    editingEntryId = entry.id;
+    if (entryTypeEl) entryTypeEl.value = entry.type;
+    populateCategorySelect(entry.type, entry.category);
+    if (entryDateEl) entryDateEl.value = entry.date;
+    if (entryLabelEl) entryLabelEl.value = entry.label;
+    if (entryAmountEl) entryAmountEl.value = String(entry.amount);
+    if (entryRecurringEl) entryRecurringEl.checked = !!entry.recurring;
+    if (entryIntervalEl) entryIntervalEl.value = entry.interval || "monthly";
+    if (entryNextDateEl) entryNextDateEl.value = entry.nextDate || "";
+    syncRecurringFields();
+    if (entryFormTitleEl) entryFormTitleEl.textContent = "Edit entry";
+    if (entrySubmitBtn) entrySubmitBtn.textContent = "Save entry";
+    if (entryCancelBtn) entryCancelBtn.hidden = false;
+    showError(entryErrorEl, "");
+    if (entryForm && entryForm.scrollIntoView) {
+        try { entryForm.scrollIntoView({ behavior: "smooth", block: "center" }); } catch (e) { /* ignore */ }
+    }
+    if (entryLabelEl) {
+        try { entryLabelEl.focus({ preventScroll: true }); } catch (e) { entryLabelEl.focus(); }
+    }
+}
+
+function cancelEntryEdit() {
+    if (entrySaving) return;
+    resetEntryForm();
+}
+
+function entryDeleteMessage(entry) {
+    return (entry.type === "income" ? "Income" : "Expense") + " \"" + entry.label + "\" for " +
+        formatMoney(entry.amount) + " on " + formatEntryDate(entry.date) +
+        " will be removed from your finances on every device. This cannot be undone.";
+}
+
+function closeEntryDeleteModal(confirmed) {
+    const resolve = pendingEntryDeleteResolve;
+    pendingEntryDeleteResolve = null;
+    pendingEntryDeleteId = null;
+    if (entryDeleteModal && entryDeleteModal.open) entryDeleteModal.close();
+    const target = pendingEntryDeleteReturnFocus;
+    pendingEntryDeleteReturnFocus = null;
+    if (target && document.contains(target) && typeof target.focus === "function") target.focus();
+    if (resolve) resolve(!!confirmed);
+}
+
+function openEntryDeleteModal(entry, trigger) {
+    if (!entryDeleteModal || typeof entryDeleteModal.showModal !== "function") {
+        return Promise.resolve(window.confirm('Delete "' + entry.label + '"?'));
+    }
+    if (pendingEntryDeleteResolve) closeEntryDeleteModal(false);
+    pendingEntryDeleteId = entry.id;
+    pendingEntryDeleteReturnFocus = trigger || document.activeElement;
+    if (entryDeleteTitleEl) entryDeleteTitleEl.textContent = 'Delete "' + entry.label + '"?';
+    if (entryDeleteTextEl) entryDeleteTextEl.textContent = entryDeleteMessage(entry);
+    if (entryDeleteCancelBtn) entryDeleteCancelBtn.disabled = false;
+    if (entryDeleteConfirmBtn) entryDeleteConfirmBtn.disabled = false;
+    entryDeleteModal.showModal();
+    if (entryDeleteCancelBtn) entryDeleteCancelBtn.focus();
+    return new Promise((resolve) => { pendingEntryDeleteResolve = resolve; });
+}
+
+function syncEntryDeleteModal() {
+    if (!pendingEntryDeleteId) return;
+    const entry = entries.find((item) => item.id === pendingEntryDeleteId);
+    if (!entry) {
+        closeEntryDeleteModal(false);
+        return;
+    }
+    if (entryDeleteTitleEl) entryDeleteTitleEl.textContent = 'Delete "' + entry.label + '"?';
+    if (entryDeleteTextEl) entryDeleteTextEl.textContent = entryDeleteMessage(entry);
+}
+
+async function deleteEntry(id, trigger) {
+    if (saving || entrySaving) return;
+    const entry = entries.find((item) => item.id === id);
+    if (!entry) return;
+    const confirmed = await openEntryDeleteModal(entry, trigger);
+    if (!confirmed || saving || entrySaving) return;
+    const next = entries.filter((item) => item.id !== id);
+    entrySaving = true;
+    showError(entriesErrorEl, "");
+    try {
+        await saveFinanceToCloud({ entries: next });
+        entries = next;
+        queuedCloudGoals = null;
+        if (editingEntryId === id) resetEntryForm();
+        render();
+        setFinanceStatus("Entry deleted.", false);
+    } catch (err) {
+        console.error("Revenue Tracker entry delete failed:", err);
+        showError(entriesErrorEl, financeSaveErrorMessage(err));
+    } finally {
+        entrySaving = false;
+        endSave();
+    }
+}
+
+async function logRecurringPayment(id) {
+    if (saving || entrySaving) return;
+    const rec = entries.find((item) => item.id === id);
+    if (!rec || rec.type !== "income" || !rec.recurring) return;
+    const today = todayStr();
+    const base = isDateStr(rec.nextDate) ? rec.nextDate : today;
+    const logged = {
+        id: makeId(),
+        type: "income",
+        date: today,
+        label: rec.label,
+        category: rec.category,
+        amount: rec.amount,
+        recurring: false,
+        interval: "",
+        nextDate: ""
+    };
+    const next = entries.map((item) => item.id === id
+        ? Object.assign({}, item, { nextDate: addIntervalToDate(base, rec.interval) })
+        : item
+    ).concat([logged]);
+    entrySaving = true;
+    showError(entriesErrorEl, "");
+    try {
+        await saveFinanceToCloud({ entries: next });
+        entries = next;
+        queuedCloudGoals = null;
+        render();
+        setFinanceStatus("Payment logged for " + rec.label + ".", false);
+    } catch (err) {
+        console.error("Revenue Tracker recurring payment failed:", err);
+        showError(entriesErrorEl, financeSaveErrorMessage(err));
+        setFinanceStatus("Could not log the payment.", true);
+    } finally {
+        entrySaving = false;
+        endSave();
+    }
+}
+
+async function submitTaxRate(event) {
+    if (event) event.preventDefault();
+    if (saving || entrySaving) return;
+    showError(taxErrorEl, "");
+    const raw = taxRateInput ? taxRateInput.value.trim() : "";
+    const n = Number(raw);
+    if (raw === "" || !isFinite(n) || n < 0 || n > 100) {
+        showError(taxErrorEl, "Enter a tax rate from 0 to 100.");
+        if (taxRateInput) taxRateInput.focus();
+        return;
+    }
+    const rate = Math.round(n * 100) / 100;
+    entrySaving = true;
+    try {
+        await saveFinanceToCloud({ taxRate: rate });
+        taxRate = rate;
+        queuedCloudGoals = null;
+        renderFinance();
+        setFinanceStatus("Tax rate saved.", false);
+    } catch (err) {
+        console.error("Revenue Tracker tax save failed:", err);
+        showError(taxErrorEl, financeSaveErrorMessage(err));
+    } finally {
+        entrySaving = false;
+        endSave();
+    }
+}
+
+function csvEscape(value) {
+    const text = String(value == null ? "" : value);
+    return /[",\r\n]/.test(text) ? '"' + text.replace(/"/g, '""') + '"' : text;
+}
+
+function exportEntriesCsv() {
+    const sorted = entries.slice().sort((a, b) => {
+        const byDate = String(a.date || "").localeCompare(String(b.date || ""));
+        return byDate !== 0 ? byDate : String(a.id).localeCompare(String(b.id));
+    });
+    const lines = ["Date,Type,Label,Category,Amount,Recurring,Interval,Next date"];
+    sorted.forEach((entry) => {
+        lines.push([
+            entry.date,
+            entry.type === "income" ? "Income" : "Expense",
+            entry.label,
+            entry.category,
+            Number(entry.amount).toFixed(2),
+            entry.recurring ? "Yes" : "No",
+            entry.recurring ? entry.interval : "",
+            entry.recurring ? entry.nextDate : ""
+        ].map(csvEscape).join(","));
+    });
+    const csv = lines.join("\r\n") + "\r\n";
+    const blob = new Blob([csv], { type: "text/csv;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = "everglade-finances-" + todayStr() + ".csv";
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1500);
+    setFinanceStatus("CSV exported.", false);
+}
+
 /* ---------- sign in and load goals ---------- */
 
 async function enterApp(user) {
@@ -1054,10 +1795,18 @@ async function enterApp(user) {
     currentUid = user.uid;
     goals = [];
     savingsLog = [];
+    entries = [];
+    taxRate = 25;
+    monthFilter = "this";
     editingId = null;
+    entrySaving = false;
     showError(errorEl, "");
     showError(listErrorEl, "");
+    showError(entriesErrorEl, "");
+    showError(taxErrorEl, "");
+    setFinanceStatus("", false);
     if (formEl) formEl.reset();
+    resetEntryForm();
     showView(loadingView);
 
     try {
@@ -1068,6 +1817,8 @@ async function enterApp(user) {
         const cloudGoals = normalizeGoals(docData.goals);
         const localGoals = loadLocalGoals();
         savingsLog = logFromDoc(docData) || [];
+        entries = normalizeEntries(docData.entries);
+        taxRate = normalizeTaxRate(docData.taxRate);
 
         if (cloudGoals.length === 0 && localGoals.length > 0) {
             /* First sign-in on this browser: move saved browser goals into Firebase. */
@@ -1188,7 +1939,14 @@ if (signOutBtn) {
         currentUid = null;
         goals = [];
         savingsLog = [];
+        entries = [];
+        taxRate = 25;
+        monthFilter = "this";
         editingId = null;
+        entrySaving = false;
+        closeEntryDeleteModal(false);
+        resetEntryForm();
+        if (entryDeleteModal && entryDeleteModal.open) entryDeleteModal.close();
         try {
             const fb = await loadFirebase();
             await fb.authMod.signOut(fb.auth);
@@ -1242,6 +2000,72 @@ if (listEl) {
         cancelEdit();
     });
 }
+
+/* ---------- business finances events ---------- */
+
+if (finMonthEl) {
+    finMonthEl.addEventListener("change", () => {
+        monthFilter = finMonthEl.value || "this";
+        renderFinance();
+    });
+}
+
+if (exportEntriesBtn) exportEntriesBtn.addEventListener("click", exportEntriesCsv);
+
+if (taxForm) {
+    taxForm.addEventListener("submit", submitTaxRate);
+}
+if (taxRateInput) {
+    taxRateInput.addEventListener("input", () => showError(taxErrorEl, ""));
+}
+
+if (entryForm) {
+    entryForm.addEventListener("submit", submitEntry);
+    entryForm.addEventListener("input", () => showError(entryErrorEl, ""));
+}
+if (entryTypeEl) {
+    entryTypeEl.addEventListener("change", () => {
+        populateCategorySelect(entryTypeEl.value, "");
+        syncRecurringFields();
+        showError(entryErrorEl, "");
+    });
+}
+if (entryRecurringEl) {
+    entryRecurringEl.addEventListener("change", () => {
+        syncRecurringFields();
+        showError(entryErrorEl, "");
+    });
+}
+if (entryCancelBtn) entryCancelBtn.addEventListener("click", cancelEntryEdit);
+
+function handleEntryAction(event) {
+    const button = event.target.closest("[data-action]");
+    if (!button) return;
+    const id = button.getAttribute("data-id");
+    const action = button.getAttribute("data-action");
+    if (action === "edit-entry") startEditEntry(id);
+    else if (action === "delete-entry") deleteEntry(id, button);
+    else if (action === "log-recurring") logRecurringPayment(id);
+}
+if (entriesListEl) entriesListEl.addEventListener("click", handleEntryAction);
+if (recurringListEl) recurringListEl.addEventListener("click", handleEntryAction);
+
+if (entryDeleteModal) {
+    entryDeleteModal.addEventListener("cancel", (event) => {
+        event.preventDefault();
+        closeEntryDeleteModal(false);
+    });
+    entryDeleteModal.addEventListener("close", () => {
+        if (pendingEntryDeleteResolve) closeEntryDeleteModal(false);
+    });
+    entryDeleteModal.addEventListener("click", (event) => {
+        if (event.target === entryDeleteModal) closeEntryDeleteModal(false);
+    });
+}
+if (entryDeleteCancelBtn) entryDeleteCancelBtn.addEventListener("click", () => closeEntryDeleteModal(false));
+if (entryDeleteConfirmBtn) entryDeleteConfirmBtn.addEventListener("click", () => closeEntryDeleteModal(true));
+
+resetEntryForm();
 
 if (deleteModal) {
     deleteModal.addEventListener("cancel", (event) => {
@@ -1305,10 +2129,17 @@ if (moneyCancelBtn) moneyCancelBtn.addEventListener("click", () => { if (!saving
                 closeDeleteModal(false);
                 closeSavedWarning(false);
                 closeMoneyModal(false);
+                closeEntryDeleteModal(false);
+                if (entryDeleteModal && entryDeleteModal.open) entryDeleteModal.close();
                 currentUid = null;
                 goals = [];
                 savingsLog = [];
+                entries = [];
+                taxRate = 25;
+                monthFilter = "this";
                 editingId = null;
+                entrySaving = false;
+                resetEntryForm();
                 showView(loginView);
             }
         });

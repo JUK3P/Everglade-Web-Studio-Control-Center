@@ -1,0 +1,814 @@
+/* =====================================
+   EVERGLADE CLIENT HUB — EXTRA TOOLS
+   Search, tasks, leads, time, templates,
+   reports, payments, quote builder
+===================================== */
+
+/* ---------- command bar ---------- */
+
+.ch-command {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 12px;
+    margin: 0 0 20px;
+    padding: 14px 16px;
+    border: 1px solid var(--line);
+    border-radius: 16px;
+    background: var(--card);
+    box-shadow: var(--shadow-soft);
+}
+
+.ch-command-search {
+    position: relative;
+    flex: 1 1 320px;
+    min-width: 0;
+}
+
+.ch-command-search .ch-search {
+    width: 100%;
+    max-width: none;
+    padding: 11px 14px;
+    border: 1px solid rgba(16, 36, 27, 0.2);
+    border-radius: 10px;
+    background: var(--card-strong);
+    color: var(--ink);
+    font-family: var(--font-body);
+    font-size: 13px;
+    font-weight: 500;
+}
+
+.ch-command-search .ch-search:focus {
+    outline: none;
+    border-color: var(--green);
+    box-shadow: 0 0 0 3px rgba(14, 138, 98, 0.12);
+}
+
+.ch-search-results {
+    position: absolute;
+    z-index: 40;
+    top: calc(100% + 6px);
+    left: 0;
+    right: 0;
+    max-height: 340px;
+    overflow-y: auto;
+    padding: 6px;
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    background: var(--card-strong);
+    box-shadow: 0 26px 50px -24px rgba(8, 28, 18, 0.45);
+}
+
+.ch-search-result {
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+    width: 100%;
+    padding: 9px 10px;
+    border: 0;
+    border-radius: 8px;
+    background: transparent;
+    color: var(--ink);
+    font-family: var(--font-body);
+    text-align: left;
+    cursor: pointer;
+}
+
+.ch-search-result:hover,
+.ch-search-result:focus-visible {
+    outline: none;
+    background: var(--lime-soft);
+}
+
+.ch-search-kind {
+    flex: 0 0 auto;
+    min-width: 54px;
+    padding: 2px 7px;
+    border-radius: 999px;
+    background: var(--green-soft);
+    color: var(--green-deep);
+    font-size: 9.5px;
+    font-weight: 800;
+    letter-spacing: 0.08em;
+    text-align: center;
+    text-transform: uppercase;
+    line-height: 1.6;
+}
+
+.ch-search-text {
+    display: grid;
+    gap: 1px;
+    min-width: 0;
+}
+
+.ch-search-text strong {
+    font-size: 13px;
+    font-weight: 700;
+    overflow-wrap: anywhere;
+}
+
+.ch-search-text small {
+    color: var(--muted);
+    font-size: 11.5px;
+    line-height: 1.45;
+    overflow-wrap: anywhere;
+}
+
+.ch-search-empty {
+    padding: 12px 10px;
+    color: var(--muted);
+    font-size: 12.5px;
+}
+
+.ch-quick-add {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+}
+
+.ch-select {
+    padding: 10px 32px 10px 12px;
+    border: 1px solid rgba(16, 36, 27, 0.2);
+    border-radius: 8px;
+    background-color: var(--card-strong);
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8' fill='none'%3E%3Cpath d='M1 1.5 6 6.5 11 1.5' stroke='%230E8A62' stroke-width='1.6' stroke-linecap='round'/%3E%3C/svg%3E");
+    background-repeat: no-repeat;
+    background-position: right 11px center;
+    color: var(--ink);
+    font-family: var(--font-body);
+    font-size: 12.5px;
+    font-weight: 600;
+    cursor: pointer;
+    appearance: none;
+    -webkit-appearance: none;
+}
+
+.ch-select:focus {
+    outline: none;
+    border-color: var(--green);
+    box-shadow: 0 0 0 3px rgba(14, 138, 98, 0.12);
+}
+
+.ch-toolbar-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+    margin-left: auto;
+}
+
+.ch-toolbar-actions .ch-import-btn {
+    margin-left: 0;
+}
+
+.ch-btn-small {
+    padding: 7px 12px;
+    font-size: 11px;
+}
+
+/* ---------- small chips + buttons ---------- */
+
+.ch-chip-blue {
+    background: #E4EEF9;
+    color: #1D4F7C;
+}
+
+.ch-icon-accept {
+    border-color: rgba(14, 138, 98, 0.42);
+    color: var(--green-deep);
+}
+
+.ch-mini-btn-go {
+    border-color: rgba(14, 138, 98, 0.42);
+    color: var(--green-deep);
+    font-weight: 700;
+}
+
+.ch-amount small {
+    display: block;
+    margin-top: 1px;
+    color: var(--muted);
+    font-family: var(--font-body);
+    font-size: 10.5px;
+    font-weight: 700;
+    letter-spacing: 0;
+}
+
+/* ---------- tasks ---------- */
+
+.ch-task-check {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex: 0 0 auto;
+    width: 24px;
+    height: 24px;
+    cursor: pointer;
+}
+
+.ch-task-check input {
+    width: 18px;
+    height: 18px;
+    accent-color: var(--green);
+    cursor: pointer;
+}
+
+.ch-task-row {
+    justify-content: flex-start;
+    flex-wrap: nowrap;
+}
+
+.ch-task-row .ch-row-main {
+    flex: 1 1 auto;
+}
+
+.ch-task-row .ch-row-side {
+    flex: 0 1 auto;
+    justify-content: flex-end;
+}
+
+.ch-task-row.is-done .ch-row-main h3 {
+    color: var(--muted);
+    text-decoration: line-through;
+    text-decoration-thickness: 1px;
+}
+
+.ch-mini-task {
+    justify-content: flex-start;
+}
+
+.ch-mini-task .ch-mini-body {
+    flex: 1 1 auto;
+}
+
+/* ---------- checklist + drawer extras ---------- */
+
+.ch-progress {
+    height: 7px;
+    margin: 0 0 12px;
+    overflow: hidden;
+    border-radius: 999px;
+    background: rgba(16, 36, 27, 0.09);
+}
+
+.ch-progress span {
+    display: block;
+    height: 100%;
+    border-radius: inherit;
+    background: linear-gradient(90deg, var(--green-deep), var(--green));
+    transition: width 0.3s ease;
+}
+
+.ch-checklist {
+    display: grid;
+    gap: 7px;
+    margin: 0 0 12px;
+    padding: 0;
+    list-style: none;
+}
+
+.ch-checklist li {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 7px 9px;
+    border: 1px solid var(--line-soft);
+    border-radius: 9px;
+    background: var(--card-strong);
+}
+
+.ch-checklist li > span {
+    flex: 1 1 auto;
+    color: var(--ink);
+    font-size: 12.5px;
+    font-weight: 600;
+    line-height: 1.45;
+}
+
+.ch-checklist li > span.is-done {
+    color: var(--muted);
+    text-decoration: line-through;
+}
+
+.ch-checklist .ch-mini-btn {
+    padding: 3px 7px;
+    font-size: 13px;
+    line-height: 1;
+}
+
+.ch-inline-form {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    margin-bottom: 10px;
+}
+
+.ch-inline-form input {
+    flex: 1 1 auto;
+    min-width: 0;
+    padding: 9px 11px;
+    border: 1px solid rgba(16, 36, 27, 0.2);
+    border-radius: 8px;
+    background: var(--card-strong);
+    color: var(--ink);
+    font-family: var(--font-body);
+    font-size: 12.5px;
+    font-weight: 500;
+}
+
+.ch-inline-form input:focus {
+    outline: none;
+    border-color: var(--green);
+    box-shadow: 0 0 0 3px rgba(14, 138, 98, 0.12);
+}
+
+.ch-note-form input {
+    width: 100%;
+    padding: 10px 12px;
+    border: 1px solid rgba(16, 36, 27, 0.2);
+    border-radius: 8px;
+    background: var(--card-strong);
+    color: var(--ink);
+    font-family: var(--font-body);
+    font-size: 12.5px;
+    font-weight: 500;
+}
+
+.ch-note-form input:focus {
+    outline: none;
+    border-color: var(--green);
+    box-shadow: 0 0 0 3px rgba(14, 138, 98, 0.12);
+}
+
+.ch-portal-form {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+    margin: 10px 0 12px;
+}
+
+.ch-portal-form .ch-field input,
+.ch-portal-form .ch-field select {
+    width: 100%;
+    padding: 9px 11px;
+    border: 1px solid rgba(16, 36, 27, 0.2);
+    border-radius: 8px;
+    background: var(--card-strong);
+    color: var(--ink);
+    font-family: var(--font-body);
+    font-size: 12.5px;
+    font-weight: 500;
+}
+
+.ch-portal-form .ch-field input:focus,
+.ch-portal-form .ch-field select:focus {
+    outline: none;
+    border-color: var(--green);
+    box-shadow: 0 0 0 3px rgba(14, 138, 98, 0.12);
+}
+
+.ch-portal-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+}
+
+/* ---------- time tracker ---------- */
+
+.ch-timer-card {
+    margin: 18px 0;
+    padding: 18px;
+    border: 1px solid var(--line);
+    border-radius: 16px;
+    background: var(--card);
+    box-shadow: var(--shadow-soft);
+}
+
+.ch-timer-fields {
+    display: grid;
+    grid-template-columns: minmax(160px, 240px) minmax(0, 1fr);
+    gap: 12px;
+    align-items: end;
+}
+
+.ch-timer-fields .ch-field input,
+.ch-timer-fields .ch-field select {
+    width: 100%;
+    padding: 10px 12px;
+    border: 1px solid rgba(16, 36, 27, 0.2);
+    border-radius: 8px;
+    background: var(--card-strong);
+    color: var(--ink);
+    font-family: var(--font-body);
+    font-size: 13px;
+    font-weight: 500;
+}
+
+.ch-timer-fields .ch-field input:focus,
+.ch-timer-fields .ch-field select:focus {
+    outline: none;
+    border-color: var(--green);
+    box-shadow: 0 0 0 3px rgba(14, 138, 98, 0.12);
+}
+
+.ch-timer-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 10px;
+    margin-top: 14px;
+}
+
+.ch-timer-display {
+    margin-right: auto;
+    color: var(--green-deep);
+    font-family: var(--font-display);
+    font-size: 28px;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+    letter-spacing: -0.02em;
+}
+
+/* ---------- templates ---------- */
+
+.ch-template-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+    gap: 14px;
+}
+
+.ch-template-card {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    padding: 18px;
+    border: 1px solid var(--line);
+    border-radius: 14px;
+    background: var(--card);
+    box-shadow: var(--shadow-soft);
+}
+
+.ch-template-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+}
+
+.ch-template-builtin {
+    color: var(--muted-2);
+    font-size: 9.5px;
+    font-weight: 800;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+}
+
+.ch-template-card h3 {
+    font-family: var(--font-display);
+    font-size: 21px;
+    font-weight: 600;
+    letter-spacing: -0.015em;
+    line-height: 1.2;
+}
+
+.ch-template-subject {
+    color: var(--muted);
+    font-size: 12.5px;
+    font-weight: 600;
+    line-height: 1.5;
+}
+
+.ch-template-details summary {
+    color: var(--green-deep);
+    font-size: 11.5px;
+    font-weight: 700;
+    cursor: pointer;
+}
+
+.ch-template-details pre {
+    margin-top: 8px;
+    padding: 10px 12px;
+    border: 1px solid var(--line-soft);
+    border-radius: 8px;
+    background: var(--card-strong);
+    color: #2C3E33;
+    font-family: var(--font-body);
+    font-size: 11.5px;
+    line-height: 1.6;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+}
+
+.ch-template-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 7px;
+    margin-top: auto;
+    padding-top: 4px;
+}
+
+/* ---------- reports ---------- */
+
+.ch-report-list {
+    display: grid;
+    gap: 11px;
+}
+
+.ch-report-row {
+    display: grid;
+    gap: 5px;
+}
+
+.ch-report-label {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 10px;
+    font-size: 12.5px;
+    font-weight: 600;
+}
+
+.ch-report-label span {
+    color: var(--ink);
+    overflow-wrap: anywhere;
+}
+
+.ch-report-label strong {
+    flex: 0 0 auto;
+    color: var(--green-deep);
+    font-family: var(--font-display);
+    font-size: 16px;
+    font-weight: 600;
+}
+
+.ch-report-bar {
+    height: 7px;
+    overflow: hidden;
+    border-radius: 999px;
+    background: rgba(16, 36, 27, 0.08);
+}
+
+.ch-report-bar span {
+    display: block;
+    height: 100%;
+    border-radius: inherit;
+    background: linear-gradient(90deg, var(--green-deep), var(--green));
+}
+
+/* ---------- quote builder ---------- */
+
+.ch-quote-modal {
+    width: min(calc(100vw - 32px), 780px);
+}
+
+.ch-quote-card {
+    max-height: calc(100vh - 40px);
+    overflow-y: auto;
+}
+
+.ch-quote {
+    padding: 4px 2px 6px;
+    color: var(--ink);
+    font-family: var(--font-body);
+}
+
+.ch-quote-top {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 16px;
+    padding-bottom: 16px;
+    border-bottom: 2px solid var(--ink);
+}
+
+.ch-quote-brand {
+    display: block;
+    font-family: var(--font-display);
+    font-size: 24px;
+    font-weight: 600;
+    letter-spacing: -0.02em;
+    line-height: 1.1;
+}
+
+.ch-quote-brand em {
+    color: var(--green-deep);
+    font-weight: 500;
+}
+
+.ch-quote-tag {
+    display: block;
+    margin-top: 4px;
+    color: var(--muted);
+    font-size: 11px;
+    font-weight: 600;
+}
+
+.ch-quote-date {
+    color: var(--muted);
+    font-size: 11.5px;
+    font-weight: 600;
+    white-space: nowrap;
+}
+
+.ch-quote h2 {
+    margin: 20px 0 6px;
+    font-family: var(--font-display);
+    font-size: 38px;
+    font-weight: 600;
+    letter-spacing: -0.03em;
+    line-height: 1;
+}
+
+.ch-quote-lead {
+    color: var(--muted);
+    font-size: 13px;
+    line-height: 1.6;
+}
+
+.ch-quote-table {
+    width: 100%;
+    margin: 18px 0;
+    border-collapse: collapse;
+    font-size: 13px;
+}
+
+.ch-quote-table th,
+.ch-quote-table td {
+    padding: 9px 0;
+    border-bottom: 1px solid var(--line-soft);
+    text-align: left;
+    vertical-align: top;
+}
+
+.ch-quote-table th {
+    width: 130px;
+    color: var(--muted);
+    font-size: 11px;
+    font-weight: 800;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+}
+
+.ch-quote-table strong {
+    color: var(--green-deep);
+    font-family: var(--font-display);
+    font-size: 20px;
+    font-weight: 600;
+}
+
+.ch-quote h3 {
+    margin: 18px 0 6px;
+    color: var(--green-deep);
+    font-family: var(--font-body);
+    font-size: 10.5px;
+    font-weight: 800;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+}
+
+.ch-quote-body {
+    color: #2C3E33;
+    font-size: 13px;
+    line-height: 1.75;
+}
+
+.ch-quote-sign {
+    margin-top: 22px;
+    padding-top: 14px;
+    border-top: 1px solid var(--line-soft);
+    color: var(--muted);
+    font-size: 12px;
+    line-height: 1.7;
+}
+
+.ch-quote-sign strong {
+    color: var(--ink);
+}
+
+.ch-quote-actions {
+    margin-top: 16px;
+}
+
+/* ---------- quote print ---------- */
+
+@media print {
+    body.ch-quote-open * {
+        visibility: hidden;
+    }
+
+    body.ch-quote-open #quote-modal,
+    body.ch-quote-open #quote-modal * {
+        visibility: visible;
+    }
+
+    body.ch-quote-open #quote-modal {
+        position: absolute;
+        inset: 0 auto auto 0;
+        width: 100%;
+        max-width: none;
+        height: auto;
+        margin: 0;
+        padding: 0;
+        border: 0;
+        background: #fff;
+    }
+
+    body.ch-quote-open #quote-modal .ch-modal-card {
+        max-height: none;
+        overflow: visible;
+        padding: 0;
+        border: 0;
+        box-shadow: none;
+    }
+
+    body.ch-quote-open .ch-quote-actions {
+        display: none;
+    }
+
+    body.ch-quote-open .ch-quote {
+        padding: 0;
+    }
+}
+
+/* ---------- responsive ---------- */
+
+@media (max-width: 640px) {
+    .ch-command {
+        padding: 12px;
+    }
+
+    .ch-command-search {
+        flex-basis: 100%;
+    }
+
+    .ch-quick-add {
+        width: 100%;
+    }
+
+    .ch-quick-add .ch-select {
+        flex: 1 1 auto;
+        min-width: 0;
+    }
+
+    .ch-task-row {
+        flex-wrap: wrap;
+    }
+
+    .ch-task-row .ch-row-side {
+        width: 100%;
+        justify-content: flex-start;
+        padding-left: 32px;
+    }
+
+    .ch-portal-form,
+    .ch-timer-fields {
+        grid-template-columns: 1fr;
+    }
+
+    .ch-timer-display {
+        width: 100%;
+        margin-right: 0;
+    }
+
+    .ch-inline-form {
+        flex-wrap: wrap;
+    }
+
+    .ch-inline-form input {
+        flex-basis: 100%;
+    }
+
+    /* Keep fields at 16px on phones so iOS does not zoom on focus. */
+    .ch-command-search .ch-search,
+    .ch-select,
+    .ch-inline-form input,
+    .ch-note-form input,
+    .ch-portal-form .ch-field input,
+    .ch-portal-form .ch-field select,
+    .ch-timer-fields .ch-field input,
+    .ch-timer-fields .ch-field select {
+        font-size: 16px;
+    }
+
+    .ch-quote-modal {
+        width: calc(100vw - 20px);
+    }
+
+    .ch-quote-card {
+        padding: 18px;
+    }
+
+    .ch-quote-top {
+        flex-wrap: wrap;
+    }
+
+    .ch-quote h2 {
+        font-size: 32px;
+    }
+
+    .ch-quote-table th {
+        width: 100px;
+    }
+}

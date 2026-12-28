@@ -5,6 +5,8 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Everglade | Control Center</title>
     <meta name="description" content="Private workspace for Everglade Web Studio.">
+    <meta name="robots" content="noindex">
+    <meta name="theme-color" content="#F6F3EC">
 
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -13,8 +15,9 @@
     <link rel="icon" href="https://juk3p.github.io/evergladewebstudio.io/favicon.ico" sizes="any">
     <link rel="icon" type="image/png" href="https://juk3p.github.io/evergladewebstudio.io/favicon.png">
     <link rel="apple-touch-icon" href="https://juk3p.github.io/evergladewebstudio.io/apple-touch-icon.png">
+    <link rel="manifest" href="manifest.webmanifest">
 
-    <link rel="stylesheet" href="style.css?v=4">
+    <link rel="stylesheet" href="style.css?v=5">
 </head>
 
 <body>
@@ -53,6 +56,136 @@
                     <span class="meta-chip" id="greeting">Welcome back</span>
                     <span class="meta-chip meta-chip-muted" id="today-date"></span>
                 </div>
+            </section>
+
+            <!-- TODAY DASHBOARD -->
+            <section class="today-section" aria-labelledby="today-title">
+
+                <div class="today-loading" id="today-loading">
+                    <span class="today-spinner" aria-hidden="true"></span>
+                    <p>Checking your sign-in…</p>
+                </div>
+
+                <div class="today-signin" id="today-signin" hidden>
+                    <div class="today-signin-copy">
+                        <p class="eyebrow">YOUR DAY</p>
+                        <h2 id="today-signin-title">Sign in to see today.</h2>
+                        <p>
+                            See overdue invoices, tasks due today, proposals waiting, and new website leads in one place.
+                            Your business data is private and loads only after sign-in.
+                        </p>
+                    </div>
+
+                    <form id="today-login-form" class="today-login-form" novalidate>
+                        <div class="today-field">
+                            <label for="today-email">Email address</label>
+                            <input type="email" id="today-email" name="email" autocomplete="email" placeholder="you@example.com" required>
+                        </div>
+                        <div class="today-field">
+                            <label for="today-password">Password</label>
+                            <input type="password" id="today-password" name="password" autocomplete="current-password" placeholder="Your password" required>
+                        </div>
+                        <div class="today-form-actions">
+                            <button type="submit" class="today-btn today-btn-primary" id="today-login-submit">Sign In →</button>
+                            <button type="button" class="today-text-link" id="today-forgot">Forgot your password?</button>
+                        </div>
+                        <p class="today-status" id="today-login-status" role="status" aria-live="polite"></p>
+                        <p class="today-hint">Use the same email and password as Client Hub and Revenue Tracker.</p>
+                    </form>
+                </div>
+
+                <div class="today-board" id="today-board" hidden>
+                    <div class="today-head">
+                        <div>
+                            <p class="eyebrow">TODAY</p>
+                            <h2 id="today-title">Your day at a glance.</h2>
+                            <p class="today-sub">Tasks, invoices, deals, and leads that need you now.</p>
+                        </div>
+                        <div class="today-account">
+                            <span class="meta-chip meta-chip-muted" id="today-user"></span>
+                            <button type="button" class="today-btn today-btn-ghost" id="today-refresh">Refresh</button>
+                            <button type="button" class="today-btn today-btn-ghost" id="today-signout">Sign Out</button>
+                        </div>
+                    </div>
+
+                    <p class="today-error" id="today-error" role="alert" hidden></p>
+                    <p class="today-notice" id="today-notice" role="status" aria-live="polite" hidden></p>
+
+                    <div class="today-stats" id="today-stats"></div>
+
+                    <div class="today-panels">
+                        <article class="today-panel is-span-3">
+                            <div class="today-panel-head">
+                                <div>
+                                    <h3>Tasks due today</h3>
+                                    <p>Due today or overdue.</p>
+                                </div>
+                                <span class="today-badge" id="badge-tasks">0</span>
+                            </div>
+                            <div class="today-list" id="list-tasks"></div>
+                            <a class="today-link" href="client-hub.html?view=tasks">Open tasks <span aria-hidden="true">→</span></a>
+                        </article>
+
+                        <article class="today-panel is-span-3">
+                            <div class="today-panel-head">
+                                <div>
+                                    <h3>Overdue invoices</h3>
+                                    <p>Sent invoices past the due date.</p>
+                                </div>
+                                <span class="today-badge" id="badge-invoices">0</span>
+                            </div>
+                            <div class="today-list" id="list-invoices"></div>
+                            <a class="today-link" href="client-hub.html?view=invoices">Open invoices <span aria-hidden="true">→</span></a>
+                        </article>
+
+                        <article class="today-panel is-span-2">
+                            <div class="today-panel-head">
+                                <div>
+                                    <h3>Proposals waiting</h3>
+                                    <p>Sent and waiting for a reply.</p>
+                                </div>
+                                <span class="today-badge" id="badge-proposals">0</span>
+                            </div>
+                            <div class="today-list" id="list-proposals"></div>
+                            <a class="today-link" href="client-hub.html?view=proposals">Open proposals <span aria-hidden="true">→</span></a>
+                        </article>
+
+                        <article class="today-panel is-span-2">
+                            <div class="today-panel-head">
+                                <div>
+                                    <h3>Stale deals</h3>
+                                    <p>Open with no update in 7+ days.</p>
+                                </div>
+                                <span class="today-badge" id="badge-deals">0</span>
+                            </div>
+                            <div class="today-list" id="list-deals"></div>
+                            <a class="today-link" href="client-hub.html?view=pipeline">Open pipeline <span aria-hidden="true">→</span></a>
+                        </article>
+
+                        <article class="today-panel is-span-2">
+                            <div class="today-panel-head">
+                                <div>
+                                    <h3>New website leads</h3>
+                                    <p>Inquiries waiting for a first reply.</p>
+                                </div>
+                                <span class="today-badge" id="badge-leads">0</span>
+                            </div>
+                            <div class="today-list" id="list-leads"></div>
+                            <a class="today-link" href="client-hub.html?view=leads">Open leads <span aria-hidden="true">→</span></a>
+                        </article>
+                    </div>
+
+                    <nav class="today-quicklinks" aria-label="Open workspace views">
+                        <a href="client-hub.html">Client Hub</a>
+                        <a href="client-hub.html?view=tasks">Tasks</a>
+                        <a href="client-hub.html?view=leads">Leads</a>
+                        <a href="client-hub.html?view=invoices">Invoices</a>
+                        <a href="client-hub.html?view=reports">Reports</a>
+                        <a href="client-hub.html?view=time">Time tracker</a>
+                        <a href="revenue-tracker.html">Revenue Tracker</a>
+                    </nav>
+                </div>
+
             </section>
 
             <section class="tools-section" aria-labelledby="tools-title">
@@ -158,7 +291,7 @@
 
     </div>
 
-    <script src="script.js?v=3"></script>
+    <script src="script.js?v=4"></script>
 
 </body>
 </html>

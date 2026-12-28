@@ -78,21 +78,143 @@
         { id: 'Premium', label: 'Premium ($1,799)' }
     ];
     var PACKAGE_PRICES = { Starter: 599, Professional: 999, Premium: 1799 };
+    var LEAD_STATUS = [
+        { id: 'new', label: 'New' },
+        { id: 'contacted', label: 'Contacted' },
+        { id: 'converted', label: 'Converted' },
+        { id: 'archived', label: 'Archived' }
+    ];
+    var RECURRING_OPTIONS = [
+        { id: '', label: 'One-time invoice' },
+        { id: 'monthly', label: 'Monthly care plan' },
+        { id: 'quarterly', label: 'Quarterly care plan' },
+        { id: 'yearly', label: 'Yearly care plan' }
+    ];
+    var PORTAL_STATUS = [
+        { id: 'Not started', label: 'Not started' },
+        { id: 'In progress', label: 'In progress' },
+        { id: 'Review', label: 'In review' },
+        { id: 'Completed', label: 'Completed' }
+    ];
+    var TEMPLATE_CATEGORIES = [
+        { id: 'Client follow-up', label: 'Client follow-up' },
+        { id: 'Proposal', label: 'Proposal' },
+        { id: 'Invoice', label: 'Invoice' },
+        { id: 'Onboarding', label: 'Onboarding' },
+        { id: 'Handover', label: 'Handover' },
+        { id: 'Marketing', label: 'Marketing' },
+        { id: 'Custom', label: 'Custom' }
+    ];
     var TYPE_INFO = {
         client: { collection: 'clients', noun: 'client' },
         deal: { collection: 'deals', noun: 'deal' },
         proposal: { collection: 'proposals', noun: 'proposal' },
         invoice: { collection: 'invoices', noun: 'invoice' },
-        note: { collection: 'notes', noun: 'note' }
+        note: { collection: 'notes', noun: 'note' },
+        task: { collection: 'tasks', noun: 'task' },
+        lead: { collection: 'leads', noun: 'lead' },
+        template: { collection: 'templates', noun: 'template' },
+        time: { collection: 'time', noun: 'time entry' }
     };
-    var VIEWS = ['overview', 'pipeline', 'clients', 'proposals', 'invoices', 'notes'];
+    var COLLECTIONS = ['clients', 'deals', 'proposals', 'invoices', 'notes', 'tasks', 'leads', 'templates', 'time'];
+    var VIEWS = ['overview', 'pipeline', 'clients', 'proposals', 'invoices', 'tasks', 'leads', 'time', 'templates', 'reports', 'notes'];
     var KIND_BY_COLLECTION = {
         clients: 'client',
         deals: 'deal',
         proposals: 'proposal',
         invoices: 'invoice',
-        notes: 'note'
+        notes: 'note',
+        tasks: 'task',
+        leads: 'lead',
+        templates: 'template',
+        time: 'time'
     };
+
+    /* One place for the business details and payment text used in every message. */
+    var COPY = {
+        email: 'julian.kepner@icloud.com',
+        phone: '(850) 741-8608',
+        site: 'https://juk3p.github.io/evergladewebstudio.io',
+        portal: 'https://juk3p.github.io/evergladewebstudio.io/portal.html',
+        onboarding: 'https://juk3p.github.io/onboarding-questionairre/',
+        payment: 'Payment: You can pay by check, card, or bank transfer. The price is split 50/50: the first 50% when you accept the invoice, and the second 50% when the website is ready to launch. I send an invoice by email with the exact amount. If you are not happy with the website, you can use a revision round or ask for a full refund. You own the design and code after the final payment, and I hand over all files when the site goes live.',
+        offer: 'Current offer: The Instagram code EVERGLADE100 gives $100 off your total, on packages and add-ons. Enter it in the inquiry form on my site.',
+        signature: [
+            'Julian Kepner',
+            'Founder, Everglade Web Studio',
+            'julian.kepner@icloud.com',
+            '(850) 741-8608',
+            'https://juk3p.github.io/evergladewebstudio.io'
+        ]
+    };
+
+    var CHECKLIST_DEFAULT = [
+        'Questionnaire received',
+        'Content, logo, and photos collected',
+        'Domain and hosting access ready',
+        'Design approved',
+        'Website built and reviewed',
+        'Links, forms, and mobile checks passed',
+        'Final payment received',
+        'Site launched and files handed over'
+    ];
+
+    var DEFAULT_TEMPLATES = [
+        {
+            key: 'followup',
+            name: 'Follow-up after no reply',
+            category: 'Client follow-up',
+            subject: 'Checking in on your website project',
+            body: 'Hi {{name}},\n\nI wanted to check in on {{project}} for {{business}}. I know things get busy, so no pressure at all.\n\nDo you have any questions I can answer? If you would like to move forward, just reply to this email and I will send the next step.\n\nBest,\nJulian'
+        },
+        {
+            key: 'proposal-reminder',
+            name: 'Proposal reminder',
+            category: 'Proposal',
+            subject: 'Quick check on your proposal',
+            body: 'Hi {{name}},\n\nJust checking in on the proposal for {{project}} ({{amount}}). It is valid until {{due}}.\n\nIf you have any questions about the scope, price, or timeline, reply to this email or call me at (850) 741-8608.\n\nBest,\nJulian'
+        },
+        {
+            key: 'overdue-reminder',
+            name: 'Overdue invoice reminder',
+            category: 'Invoice',
+            subject: 'Friendly reminder: invoice {{invoice}}',
+            body: 'Hi {{name}},\n\nThis is a friendly reminder that invoice {{invoice}} for {{project}} has a balance of {{amount}} and was due on {{due}}.\n\nYou can pay by check, card, or bank transfer. If you already sent the payment, thank you and please ignore this email.\n\nBest,\nJulian'
+        },
+        {
+            key: 'receipt',
+            name: 'Payment receipt',
+            category: 'Invoice',
+            subject: 'Receipt for invoice {{invoice}}',
+            body: 'Hi {{name}},\n\nThank you for your payment of {{amount}} for invoice {{invoice}} ({{project}}). This email is your receipt.\n\nBest,\nJulian'
+        },
+        {
+            key: 'handover',
+            name: 'Launch and handover',
+            category: 'Handover',
+            subject: 'Your website is live — files and next steps',
+            body: 'Hi {{name}},\n\nGreat news: {{project}} for {{business}} is live.\n\nI have handed over all files and sent the login details. You own the design and code. Your domain and hosting stay in your name.\n\nIf you would like monthly updates, backups, and small edits, reply and I will send the care plan details.\n\nBest,\nJulian'
+        },
+        {
+            key: 'cold-outreach',
+            name: 'Local business outreach',
+            category: 'Marketing',
+            subject: 'A quick idea for {{business}}',
+            body: 'Hi {{name}},\n\nI am Julian, a web designer who builds custom websites for small businesses. I looked at {{business}} and have one simple idea that could help you get more inquiries.\n\nWould a free 5-minute video with 3 quick fixes be useful? No charge and no pressure.\n\nBest,\nJulian\n(850) 741-8608'
+        },
+        {
+            key: 'onboarding',
+            name: 'Welcome and onboarding',
+            category: 'Onboarding',
+            subject: 'Welcome! Here is how we start',
+            body: 'Hi {{name}},\n\nWelcome aboard. I am glad to build {{project}} for {{business}}.\n\nNext step: fill out this short onboarding form so I have your business details, goals, and content: https://juk3p.github.io/onboarding-questionairre/\n\nOnce I receive it, I will confirm the plan and timeline.\n\nBest,\nJulian'
+        }
+    ];
+
+    var timer = null;
+    var paymentInvoiceId = null;
+    var quoteProposalId = null;
+    var leadsCheckedOnce = false;
 
     var data = emptyData();
     var editing = null;
@@ -227,6 +349,138 @@
         return s ? s.charAt(0).toUpperCase() + s.slice(1) : s;
     }
 
+    function round2(n) {
+        n = Number(n);
+        if (!isFinite(n)) return 0;
+        return Math.round(n * 100) / 100;
+    }
+
+    function textVal(value, max) {
+        var s = value == null ? '' : String(value);
+        return max ? s.slice(0, max) : s;
+    }
+
+    function toBool(value) {
+        return value === true || value === 1 || value === '1' || value === 'true' || value === 'on' || value === 'yes';
+    }
+
+    function dateStrFromDate(d) {
+        return d.getFullYear() + '-' + pad2(d.getMonth() + 1) + '-' + pad2(d.getDate());
+    }
+
+    function addDaysStr(dateStr, days) {
+        var d = isDateStr(dateStr) ? new Date(dateStr + 'T00:00:00') : new Date();
+        d.setDate(d.getDate() + Number(days || 0));
+        return dateStrFromDate(d);
+    }
+
+    function addMonthsStr(dateStr, months) {
+        var d = isDateStr(dateStr) ? new Date(dateStr + 'T00:00:00') : new Date();
+        d.setMonth(d.getMonth() + Number(months || 0));
+        return dateStrFromDate(d);
+    }
+
+    function recurringMonths(interval) {
+        if (interval === 'monthly') return 1;
+        if (interval === 'quarterly') return 3;
+        if (interval === 'yearly') return 12;
+        return 0;
+    }
+
+    function normalizePayments(raw) {
+        if (!Array.isArray(raw)) return [];
+        var out = [];
+        raw.forEach(function (p) {
+            if (!p || typeof p !== 'object') return;
+            var amount = round2(Number(p.amount));
+            if (!(amount > 0)) return;
+            out.push({
+                id: textVal(p.id || makeId(), 60),
+                date: isDateStr(p.date) ? p.date : todayStr(),
+                amount: amount,
+                method: textVal(p.method || 'Other', 40) || 'Other',
+                note: textVal(p.note, 120)
+            });
+        });
+        return out;
+    }
+
+    function normalizeChecklist(raw) {
+        if (!Array.isArray(raw)) return [];
+        var out = [];
+        raw.forEach(function (item) {
+            if (!item || typeof item !== 'object') return;
+            var label = textVal(item.label, 140).trim();
+            if (!label) return;
+            out.push({
+                id: textVal(item.id || makeId(), 60),
+                label: label,
+                done: toBool(item.done)
+            });
+        });
+        return out;
+    }
+
+    function normalizePortal(raw) {
+        if (!raw || typeof raw !== 'object') {
+            return { status: 'Not started', deadline: '', projectName: '', package: '' };
+        }
+        return {
+            status: validChoice(PORTAL_STATUS, raw.status, 'Not started'),
+            deadline: isDateStr(raw.deadline) ? raw.deadline : '',
+            projectName: textVal(raw.projectName, 90),
+            package: PACKAGE_PRICES[raw.package] ? raw.package : '',
+            updatedAt: textVal(raw.updatedAt, 40)
+        };
+    }
+
+    function defaultChecklist() {
+        return CHECKLIST_DEFAULT.map(function (label) {
+            return { id: makeId(), label: label, done: false };
+        });
+    }
+
+    function invoicePaidAmount(inv) {
+        if (!inv) return 0;
+        var amount = round2(Number(inv.amount) || 0);
+        var payments = normalizePayments(inv.payments);
+        if (inv.status === 'paid' && (inv.amountPaid == null || inv.amountPaid === '') && !payments.length) {
+            return amount;
+        }
+        var paid = inv.amountPaid;
+        if (paid == null || paid === '' || !isFinite(Number(paid))) {
+            paid = sum(payments.map(function (p) { return p.amount; }));
+        } else {
+            paid = Number(paid);
+        }
+        paid = round2(paid);
+        if (paid > amount) paid = amount;
+        if (paid < 0) paid = 0;
+        return paid;
+    }
+
+    function invoiceBalance(inv) {
+        return round2(Math.max(0, (Number(inv && inv.amount) || 0) - invoicePaidAmount(inv)));
+    }
+
+    function recurringLabel(inv) {
+        if (!inv || !inv.recurring) return '';
+        for (var i = 0; i < RECURRING_OPTIONS.length; i++) {
+            if (RECURRING_OPTIONS[i].id === inv.recurring) return RECURRING_OPTIONS[i].label;
+        }
+        return '';
+    }
+
+    function taskIsOpen(task) {
+        return !toBool(task && task.done);
+    }
+
+    function taskDueSoon(task) {
+        if (!taskIsOpen(task)) return false;
+        if (!isDateStr(task.dueDate)) return false;
+        return task.dueDate <= todayStr();
+    }
+
     /* ---------- storage ---------- */
 
     function recArray(list) {
@@ -238,17 +492,17 @@
 
     function normalizeData(raw) {
         if (!raw || typeof raw !== 'object') raw = {};
-        return {
-            clients: recArray(raw.clients),
-            deals: recArray(raw.deals),
-            proposals: recArray(raw.proposals),
-            invoices: recArray(raw.invoices),
-            notes: recArray(raw.notes)
-        };
+        var out = {};
+        COLLECTIONS.forEach(function (coll) {
+            out[coll] = recArray(raw[coll]);
+        });
+        return out;
     }
 
     function emptyData() {
-        return { clients: [], deals: [], proposals: [], invoices: [], notes: [] };
+        var out = {};
+        COLLECTIONS.forEach(function (coll) { out[coll] = []; });
+        return out;
     }
 
     function loadLocalData() {
@@ -266,8 +520,11 @@
     }
 
     function countRecords(store) {
-        return store.clients.length + store.deals.length + store.proposals.length +
-            store.invoices.length + store.notes.length;
+        var total = 0;
+        COLLECTIONS.forEach(function (coll) {
+            total += (store[coll] || []).length;
+        });
+        return total;
     }
 
     function sameStore(a, b) {
@@ -375,12 +632,22 @@
         Object.keys(raw).forEach(function (key) {
             if (key === "kind" || key === "id" || key === "createdAt") return;
             var value = raw[key];
-            fields[key] = value == null ? "" : String(value);
+            if (value == null) {
+                fields[key] = "";
+            } else if (typeof value === "string" || typeof value === "number" || typeof value === "boolean") {
+                fields[key] = value;
+            } else if (Array.isArray(value)) {
+                fields[key] = value;
+            } else if (typeof value === "object" && typeof value.toDate === "function") {
+                fields[key] = value.toDate().toISOString();
+            } else {
+                fields[key] = value;
+            }
         });
         var result = buildRecord(kind, fields, base, knownClients);
         if (result.error) return null;
-        if (result.record.updatedAt && typeof raw.updatedAt === "string" && raw.updatedAt) {
-            result.record.updatedAt = raw.updatedAt;
+        if (result.record.updatedAt && raw.updatedAt) {
+            result.record.updatedAt = typeof raw.updatedAt === "string" ? raw.updatedAt : new Date().toISOString();
         }
         return result.record;
     }
@@ -444,8 +711,8 @@
 
     async function cloudWriteStore(store) {
         var ops = [];
-        ["clients", "deals", "proposals", "invoices", "notes"].forEach(function (coll) {
-            store[coll].forEach(function (rec) {
+        COLLECTIONS.forEach(function (coll) {
+            (store[coll] || []).forEach(function (rec) {
                 ops.push({ kind: KIND_BY_COLLECTION[coll], rec: rec });
             });
         });
@@ -454,8 +721,8 @@
 
     async function cloudReplaceAll(store) {
         var existingIds = [];
-        ["clients", "deals", "proposals", "invoices", "notes"].forEach(function (coll) {
-            data[coll].forEach(function (rec) { existingIds.push(rec.id); });
+        COLLECTIONS.forEach(function (coll) {
+            (data[coll] || []).forEach(function (rec) { existingIds.push(rec.id); });
         });
         await cloudDeleteIds(existingIds);
         await cloudWriteStore(store);
@@ -669,8 +936,7 @@
     function paidInvoiceAmounts() {
         var map = {};
         data.invoices.forEach(function (inv) {
-            if (inv.status !== 'paid') return;
-            var amount = Math.round((Number(inv.amount) || 0) * 100) / 100;
+            var amount = invoicePaidAmount(inv);
             if (amount > 0) map[inv.id] = amount;
         });
         return map;
@@ -917,7 +1183,7 @@
     }
 
     function isOverdue(inv) {
-        return inv.status === 'sent' && isDateStr(inv.dueDate) && inv.dueDate < todayStr();
+        return inv.status !== 'paid' && invoiceBalance(inv) > 0 && isDateStr(inv.dueDate) && inv.dueDate < todayStr();
     }
 
     function newestFirst(a, b) {
@@ -978,7 +1244,14 @@
         $('nav-count-clients').textContent = data.clients.length;
         $('nav-count-proposals').textContent = data.proposals.length;
         $('nav-count-invoices').textContent = data.invoices.length;
+        $('nav-count-tasks').textContent = data.tasks.filter(taskIsOpen).length;
+        $('nav-count-leads').textContent = data.leads.filter(function (l) { return l.status === 'new'; }).length;
+        $('nav-count-time').textContent = data.time.length;
+        $('nav-count-templates').textContent = effectiveTemplates().length;
         $('nav-count-notes').textContent = data.notes.length;
+        var dueTasks = data.tasks.filter(taskDueSoon).length;
+        var chipTasks = $('chip-tasks');
+        if (chipTasks) chipTasks.textContent = dueTasks + (dueTasks === 1 ? ' task due' : ' tasks due');
     }
 
     function miniListHtml(items, emptyText) {
@@ -993,16 +1266,17 @@
         var openValue = sum(openDeals.map(function (d) { return d.value; }));
         var negotiations = data.deals.filter(function (d) { return d.stage === 'negotiation'; });
         var negoValue = sum(negotiations.map(function (d) { return d.value; }));
-        var unpaid = data.invoices.filter(function (i) { return i.status === 'sent'; });
-        var unpaidValue = sum(unpaid.map(function (i) { return i.amount; }));
-        var paid = data.invoices.filter(function (i) { return i.status === 'paid'; });
-        var paidValue = sum(paid.map(function (i) { return i.amount; }));
+        var unpaid = data.invoices.filter(function (i) { return i.status !== 'paid' && invoiceBalance(i) > 0; });
+        var unpaidValue = sum(unpaid.map(invoiceBalance));
+        var paid = data.invoices.filter(function (i) { return invoicePaidAmount(i) > 0; });
+        var paidValue = sum(paid.map(invoicePaidAmount));
+        var dueTasks = data.tasks.filter(taskDueSoon);
 
         var stats = [
             { label: 'Clients', value: String(clients.length), sub: activeClients + ' active', accent: false },
             { label: 'Open deals', value: formatMoney(openValue), sub: openDeals.length + (openDeals.length === 1 ? ' deal' : ' deals') + ' in progress', accent: true },
             { label: 'In negotiation', value: formatMoney(negoValue), sub: negotiations.length + (negotiations.length === 1 ? ' deal' : ' deals'), accent: false },
-            { label: 'Unpaid invoices', value: formatMoney(unpaidValue), sub: unpaid.length + ' sent', accent: false },
+            { label: 'Unpaid invoices', value: formatMoney(unpaidValue), sub: unpaid.length + ' open', accent: false },
             { label: 'Paid revenue', value: formatMoney(paidValue), sub: paid.length + (paid.length === 1 ? ' invoice' : ' invoices'), accent: true }
         ];
 
@@ -1045,10 +1319,26 @@
             return '<div class="ch-mini">' +
                 '<div class="ch-mini-body"><strong>' + esc(inv.number) + '</strong>' +
                 '<small>' + esc(bits.join(' · ')) + '</small></div>' +
-                '<span class="ch-mini-val">' + esc(formatMoney(inv.amount)) + '</span>' +
+                '<span class="ch-mini-val">' + esc(formatMoney(invoiceBalance(inv))) + '</span>' +
                 '</div>';
         });
         $('ov-invoices').innerHTML = miniListHtml(invoiceItems, 'No unpaid invoices.');
+
+        $('ov-tasks-count').textContent = dueTasks.length ? (dueTasks.length + ' due') : '';
+        var taskItems = dueTasks.slice().sort(function (a, b) {
+            return String(a.dueDate || '9999').localeCompare(String(b.dueDate || '9999'));
+        }).slice(0, 5).map(function (t) {
+            var cname = clientLabel(t.clientId);
+            var bits = [];
+            if (cname) bits.push(cname);
+            bits.push(isDateStr(t.dueDate) ? (t.dueDate < todayStr() ? 'Overdue · ' + formatDate(t.dueDate) : 'Due today') : 'No date');
+            return '<div class="ch-mini ch-mini-task">' +
+                '<label class="ch-task-check"><input type="checkbox" data-task-toggle="' + esc(t.id) + '" aria-label="Mark task done"></label>' +
+                '<div class="ch-mini-body is-click" data-action="edit" data-type="task" data-id="' + esc(t.id) + '"><strong>' + esc(t.title) + '</strong>' +
+                '<small>' + esc(bits.join(' · ')) + '</small></div>' +
+                '</div>';
+        });
+        $('ov-tasks').innerHTML = miniListHtml(taskItems, 'No tasks due today. You are all caught up.');
 
         var activityItems = data.notes.slice().sort(newestFirst).slice(0, 5).map(function (note) {
             var name = clientLabel(note.clientId);
@@ -1078,6 +1368,7 @@
             '<label class="ch-sr" for="mv-' + esc(deal.id) + '">Move deal</label>' +
             '<select class="ch-deal-move" id="mv-' + esc(deal.id) + '" data-deal-move="' + esc(deal.id) + '">' + options + '</select>' +
             '<button type="button" class="ch-mini-btn" data-action="copy-deal-email" data-id="' + esc(deal.id) + '">Copy deal</button>' +
+            (isOpenDeal(deal) ? '<button type="button" class="ch-mini-btn ch-mini-btn-go" data-action="deal-win" data-id="' + esc(deal.id) + '">Win &amp; start</button>' : '') +
             '<button type="button" class="ch-mini-btn danger" data-action="delete" data-type="deal" data-id="' + esc(deal.id) + '">Delete</button>' +
             '</div></article>';
         return html;
@@ -1192,7 +1483,9 @@
                 '<div class="ch-row-side">' +
                 '<span class="ch-amount' + (p.status === 'accepted' ? ' is-paid' : p.status === 'declined' ? ' is-muted' : '') + '">' + esc(formatMoney(p.amount)) + '</span>' +
                 '<span class="ch-chip ' + proposalChipClass(p.status) + '">' + esc(labelFor(PROPOSAL_STATUS, p.status, 'Draft')) + '</span>' +
+                '<button type="button" class="ch-icon-btn" data-action="quote-preview" data-id="' + esc(p.id) + '">View quote</button>' +
                 '<button type="button" class="ch-icon-btn" data-action="copy-proposal-email" data-id="' + esc(p.id) + '">Copy proposal</button>' +
+                (p.status !== 'accepted' && p.status !== 'declined' ? '<button type="button" class="ch-icon-btn ch-icon-accept" data-action="proposal-accept" data-id="' + esc(p.id) + '">Accept &amp; invoice</button>' : '') +
                 '<button type="button" class="ch-icon-btn" data-action="edit" data-type="proposal" data-id="' + esc(p.id) + '">Edit</button>' +
                 '<button type="button" class="ch-icon-btn danger" data-action="delete" data-type="proposal" data-id="' + esc(p.id) + '">Delete</button>' +
                 '</div></article>';
@@ -1205,26 +1498,48 @@
         var items = data.invoices.slice().sort(function (a, b) {
             return String(b.issued || b.createdAt || '').localeCompare(String(a.issued || a.createdAt || ''));
         });
-        var unpaid = data.invoices.filter(function (i) { return i.status === 'sent'; });
-        var paid = data.invoices.filter(function (i) { return i.status === 'paid'; });
+        var unpaid = data.invoices.filter(function (i) { return i.status !== 'paid' && invoiceBalance(i) > 0; });
+        var paidTotal = sum(data.invoices.map(invoicePaidAmount));
         var drafts = data.invoices.filter(function (i) { return i.status === 'draft'; });
 
         $('invoice-totals').textContent = data.invoices.length
-            ? 'Unpaid: ' + formatMoney(sum(unpaid.map(function (i) { return i.amount; }))) +
-              ' · Paid: ' + formatMoney(sum(paid.map(function (i) { return i.amount; }))) +
+            ? 'Unpaid: ' + formatMoney(sum(unpaid.map(invoiceBalance))) +
+              ' · Paid: ' + formatMoney(paidTotal) +
               ' · Drafts: ' + drafts.length
             : '';
 
         $('invoice-list').innerHTML = items.map(function (inv) {
             var name = clientLabel(inv.clientId);
+            var paid = invoicePaidAmount(inv);
+            var balance = invoiceBalance(inv);
             var bits = [];
             if (name) bits.push(name);
             if (isDateStr(inv.issued)) bits.push('Issued ' + formatDate(inv.issued));
             if (isDateStr(inv.dueDate)) bits.push('Due ' + formatDate(inv.dueDate));
+            if (inv.recurring) bits.push(recurringLabel(inv));
             if (inv.notes) bits.push(clip(inv.notes, 110));
 
-            var statusLabel = isOverdue(inv) ? 'Overdue' : labelFor(INVOICE_STATUS, inv.status, 'Draft');
+            var statusLabel = inv.status === 'paid' ? 'Paid' : (isOverdue(inv) ? 'Overdue' : (paid > 0 && balance > 0 ? 'Part paid' : labelFor(INVOICE_STATUS, inv.status, 'Draft')));
             var amountClass = inv.status === 'paid' ? ' is-paid' : (inv.status === 'draft' ? ' is-muted' : '');
+            var amountHtml = '<span class="ch-amount' + amountClass + '">' + esc(formatMoney(inv.amount)) +
+                (paid > 0 && balance > 0 ? '<small>' + esc(formatMoney(balance)) + ' left</small>' : '') + '</span>';
+
+            var actions = '<button type="button" class="ch-icon-btn" data-action="copy-invoice-email" data-id="' + esc(inv.id) + '">Copy email</button>';
+            if (balance > 0) {
+                actions += '<button type="button" class="ch-icon-btn" data-action="invoice-payment" data-id="' + esc(inv.id) + '">Record payment</button>';
+                actions += '<button type="button" class="ch-icon-btn" data-action="invoice-reminder" data-id="' + esc(inv.id) + '">Copy reminder</button>';
+                actions += '<button type="button" class="ch-icon-btn" data-action="invoice-paid" data-id="' + esc(inv.id) + '">Mark paid</button>';
+            } else {
+                actions += '<button type="button" class="ch-icon-btn" data-action="invoice-receipt" data-id="' + esc(inv.id) + '">Copy receipt</button>';
+            }
+            if (inv.paymentLink && /^https?:\/\//i.test(inv.paymentLink)) {
+                actions += '<a class="ch-icon-btn" href="' + esc(inv.paymentLink) + '" target="_blank" rel="noopener noreferrer">Payment link ↗</a>';
+            }
+            if (inv.recurring) {
+                actions += '<button type="button" class="ch-icon-btn" data-action="invoice-next" data-id="' + esc(inv.id) + '">Create next ' + esc(inv.recurring) + '</button>';
+            }
+            actions += '<button type="button" class="ch-icon-btn" data-action="edit" data-type="invoice" data-id="' + esc(inv.id) + '">Edit</button>';
+            actions += '<button type="button" class="ch-icon-btn danger" data-action="delete" data-type="invoice" data-id="' + esc(inv.id) + '">Delete</button>';
 
             return '<article class="ch-row">' +
                 '<div class="ch-row-main">' +
@@ -1232,12 +1547,9 @@
                 (bits.slice(name ? 1 : 0).length ? '<p>' + esc(bits.slice(name ? 1 : 0).join(' · ')) + '</p>' : '') +
                 '</div>' +
                 '<div class="ch-row-side">' +
-                '<span class="ch-amount' + amountClass + '">' + esc(formatMoney(inv.amount)) + '</span>' +
+                amountHtml +
                 '<span class="ch-chip ' + invoiceChipClass(inv) + '">' + esc(statusLabel) + '</span>' +
-                '<button type="button" class="ch-icon-btn" data-action="copy-invoice-email" data-id="' + esc(inv.id) + '">Copy email</button>' +
-                (inv.status === 'sent' ? '<button type="button" class="ch-icon-btn" data-action="invoice-paid" data-id="' + esc(inv.id) + '">Mark paid</button>' : '') +
-                '<button type="button" class="ch-icon-btn" data-action="edit" data-type="invoice" data-id="' + esc(inv.id) + '">Edit</button>' +
-                '<button type="button" class="ch-icon-btn danger" data-action="delete" data-type="invoice" data-id="' + esc(inv.id) + '">Delete</button>' +
+                actions +
                 '</div></article>';
         }).join('');
 
@@ -1349,10 +1661,10 @@
         var openValue = sum(openDeals.map(function (d) { return d.value; }));
         var negotiations = data.deals.filter(function (d) { return d.stage === 'negotiation'; });
         var negoValue = sum(negotiations.map(function (d) { return d.value; }));
-        var unpaid = data.invoices.filter(function (i) { return i.status === 'sent'; });
-        var unpaidValue = sum(unpaid.map(function (i) { return i.amount; }));
-        var paid = data.invoices.filter(function (i) { return i.status === 'paid'; });
-        var paidValue = sum(paid.map(function (i) { return i.amount; }));
+        var unpaid = data.invoices.filter(function (i) { return i.status !== 'paid' && invoiceBalance(i) > 0; });
+        var unpaidValue = sum(unpaid.map(invoiceBalance));
+        var paid = data.invoices.filter(function (i) { return invoicePaidAmount(i) > 0; });
+        var paidValue = sum(paid.map(invoicePaidAmount));
 
         setChart('chart-overview', lineChartHtml(
             'Money at a glance',
@@ -1442,6 +1754,11 @@
         renderClients();
         renderProposals();
         renderInvoices();
+        renderTasks();
+        renderLeads();
+        renderTime();
+        renderTemplates();
+        renderReports();
         renderNotes();
         renderCharts();
         if (drawerClientId) renderDrawer();
@@ -1503,6 +1820,15 @@
         var proposals = data.proposals.filter(function (p) { return p.clientId === c.id; });
         var invoices = data.invoices.filter(function (i) { return i.clientId === c.id; });
         var notes = data.notes.filter(function (n) { return n.clientId === c.id; }).sort(newestFirst);
+        var clientTasks = data.tasks.filter(function (t) { return t.clientId === c.id; }).sort(function (a, b) {
+            if (taskIsOpen(a) !== taskIsOpen(b)) return taskIsOpen(a) ? -1 : 1;
+            return String(a.dueDate || '9999').localeCompare(String(b.dueDate || '9999'));
+        });
+        var checklist = normalizeChecklist(c.checklist);
+        var cp = checklistProgress(c);
+        var portal = normalizePortal(c.portal);
+        var dealPkgs = deals.filter(function (d) { return d.package; });
+        var portalPkg = portal.package || (dealPkgs.length ? dealPkgs[0].package : '');
 
         var html = '<div class="ch-drawer-head">' +
             '<div>' +
@@ -1585,6 +1911,60 @@
             });
         }
         html += '</div></div>';
+
+        /* launch checklist */
+        html += '<div class="ch-drawer-section"><h3>Launch checklist <span class="ch-tag">' + cp.done + '/' + cp.total + '</span></h3>';
+        if (checklist.length) {
+            html += '<div class="ch-progress" role="img" aria-label="' + cp.pct + '% of launch checklist done"><span style="width:' + cp.pct + '%"></span></div>';
+            html += '<ul class="ch-checklist">' + checklist.map(function (item, i) {
+                return '<li><label class="ch-task-check"><input type="checkbox" data-checklist-toggle="1" data-client-id="' + esc(c.id) + '" data-index="' + i + '"' + (item.done ? ' checked' : '') + ' aria-label="' + esc('Mark ' + item.label + ' done') + '"></label>' +
+                    '<span class="' + (item.done ? 'is-done' : '') + '">' + esc(item.label) + '</span>' +
+                    '<button type="button" class="ch-mini-btn danger" data-action="checklist-remove" data-id="' + esc(c.id) + '" data-index="' + i + '" aria-label="Remove checklist item">×</button></li>';
+            }).join('') + '</ul>';
+        } else {
+            html += '<p class="ch-mini-empty">No launch checklist yet. Add the default steps to track this project.</p>';
+        }
+        html += '<form class="ch-inline-form" id="drawer-checklist-form" novalidate>' +
+            '<label class="ch-sr" for="drawer-checklist-label">New checklist item</label>' +
+            '<input id="drawer-checklist-label" name="label" type="text" maxlength="140" placeholder="Add a checklist step…" autocomplete="off">' +
+            '<button type="submit" class="ch-mini-btn">Add step</button></form>' +
+            '<button type="button" class="ch-btn ch-btn-small" data-action="checklist-seed" data-id="' + esc(c.id) + '">Add default steps</button></div>';
+
+        /* tasks */
+        html += '<div class="ch-drawer-section"><h3>Tasks <span class="ch-tag">' + clientTasks.filter(taskIsOpen).length + ' open</span></h3><div class="ch-mini-list">';
+        if (!clientTasks.length) {
+            html += '<p class="ch-mini-empty">No tasks for this client yet.</p>';
+        } else {
+            clientTasks.forEach(function (t) {
+                var doneOn = !taskIsOpen(t);
+                html += '<div class="ch-mini ch-mini-task">' +
+                    '<label class="ch-task-check"><input type="checkbox" data-task-toggle="' + esc(t.id) + '"' + (doneOn ? ' checked' : '') + ' aria-label="' + esc('Mark ' + t.title + ' done') + '"></label>' +
+                    '<div class="ch-mini-body is-click" data-action="edit" data-type="task" data-id="' + esc(t.id) + '"><strong>' + esc(t.title) + '</strong><small>' + esc(taskDueLabel(t)) + '</small></div>' +
+                    '<button type="button" class="ch-mini-btn danger" data-action="delete" data-type="task" data-id="' + esc(t.id) + '">Delete</button></div>';
+            });
+        }
+        html += '</div><form class="ch-note-form" id="drawer-task-form" novalidate>' +
+            '<label class="ch-sr" for="drawer-task-title">New task</label>' +
+            '<input id="drawer-task-title" name="title" type="text" maxlength="140" placeholder="Add a task…" autocomplete="off">' +
+            '<label class="ch-sr" for="drawer-task-due">Due date</label>' +
+            '<input id="drawer-task-due" name="dueDate" type="date">' +
+            '<button type="submit" class="ch-btn ch-btn-primary">Add task</button></form></div>';
+
+        /* client portal sync */
+        html += '<div class="ch-drawer-section"><h3>Client Portal</h3>' +
+            '<p class="ch-drawer-text">Show this project status in the client portal. The portal matches the client by email.</p>' +
+            (c.email ? '' : '<p class="ch-mini-empty">Add an email to this client first.</p>') +
+            '<div class="ch-portal-form">' +
+            '<div class="ch-field"><label for="portal-status">Project status</label><select id="portal-status">' + PORTAL_STATUS.map(function (s) { return '<option value="' + esc(s.id) + '"' + (s.id === portal.status ? ' selected' : '') + '>' + esc(s.label) + '</option>'; }).join('') + '</select></div>' +
+            '<div class="ch-field"><label for="portal-deadline">Target launch date</label><input id="portal-deadline" type="date" value="' + esc(portal.deadline) + '"></div>' +
+            '<div class="ch-field ch-field-wide"><label for="portal-name">Project name</label><input id="portal-name" type="text" maxlength="90" value="' + esc(portal.projectName || ((c.company || c.name || 'Website') + ' website')) + '" autocomplete="off"></div>' +
+            '<div class="ch-field"><label for="portal-package">Package</label><select id="portal-package">' + PACKAGE_OPTIONS.map(function (o) { return '<option value="' + esc(o.id) + '"' + (o.id === portalPkg ? ' selected' : '') + '>' + esc(o.label) + '</option>'; }).join('') + '</select></div>' +
+            '</div>' +
+            '<div class="ch-portal-actions">' +
+            '<button type="button" class="ch-btn ch-btn-primary" data-action="portal-sync" data-id="' + esc(c.id) + '"' + (c.email ? '' : ' disabled') + '>Save to Client Portal</button>' +
+            '<a class="ch-btn" href="' + esc(COPY.portal) + '?demo=1" target="_blank" rel="noopener noreferrer">Open portal demo ↗</a>' +
+            '</div>' +
+            '<p class="ch-form-status" id="portal-sync-status" role="status" aria-live="polite"></p></div>';
 
         /* notes */
         html += '<div class="ch-drawer-section"><h3>Notes and activity <span class="ch-tag">' + notes.length + '</span></h3><div class="ch-mini-list">';
@@ -2291,6 +2671,7 @@
         } else if (type === 'deal') {
             html += textField('title', 'Deal name', v.title, { req: true, max: 90, ph: 'Bakery website' });
             html += selectField('clientId', 'Client', clientOptionList(), v.clientId || '');
+            html += selectField('package', 'Package', PACKAGE_OPTIONS, v.package || '');
             html += textField('value', 'Value (USD)', v.value ? v.value : '', { type: 'number', min: 0, step: '0.01', ph: '1200' });
             html += selectField('stage', 'Stage', STAGES, v.stage || 'lead');
             html += textField('nextStep', 'Next step', v.nextStep, { max: 140, ph: 'Send quote by Friday' });
@@ -2311,11 +2692,43 @@
             html += selectField('status', 'Status', INVOICE_STATUS, v.status || 'draft');
             html += textField('issued', 'Issue date', v.issued, { type: 'date' });
             html += textField('dueDate', 'Due date', v.dueDate, { type: 'date' });
+            html += selectField('recurring', 'Care plan billing', RECURRING_OPTIONS, v.recurring || '');
+            html += textField('recurringNext', 'Next care-plan bill date', v.recurringNext, { type: 'date' });
+            html += textField('paymentLink', 'Payment link (optional)', v.paymentLink, { max: 500, ph: 'https://…' });
             html += areaField('notes', 'Note', v.notes, { ph: 'What this invoice covers' });
         } else if (type === 'note') {
             html += selectField('clientId', 'Client', clientOptionList(), v.clientId || '');
             html += selectField('type', 'Type', NOTE_TYPES, v.type || 'note');
             html += areaField('text', 'Note', v.text, { req: true, max: 4000, ph: 'Called about the menu update. Sending a quote on Friday.' });
+        } else if (type === 'task') {
+            html += textField('title', 'Task', v.title, { req: true, max: 140, ph: 'Send follow-up email' });
+            html += selectField('clientId', 'Client', clientOptionList(), v.clientId || '');
+            html += textField('dueDate', 'Due date', v.dueDate, { type: 'date' });
+            html += selectField('done', 'Status', [{ id: 'false', label: 'Open' }, { id: 'true', label: 'Done' }], toBool(v.done) ? 'true' : 'false');
+            html += areaField('notes', 'Notes (optional)', v.notes, { max: 2000, ph: 'Details, checklist, or call notes…' });
+        } else if (type === 'lead') {
+            if (v.inquiryId) html += '<input type="hidden" name="inquiryId" value="' + esc(v.inquiryId) + '">';
+            html += textField('name', 'Name', v.name, { req: true, max: 80, ph: 'Jane Smith' });
+            html += textField('business', 'Business', v.business, { max: 80, ph: 'Smith Bakery' });
+            html += textField('email', 'Email', v.email, { type: 'email', max: 120, ph: 'jane@example.com' });
+            html += textField('phone', 'Phone', v.phone, { type: 'tel', max: 40, ph: '(555) 123-4567' });
+            html += selectField('status', 'Status', LEAD_STATUS, v.status || 'new');
+            html += textField('source', 'Source', v.source, { max: 80, ph: 'Website, Instagram, Referral…' });
+            html += selectField('package', 'Package interest', PACKAGE_OPTIONS, v.package || '');
+            html += textField('value', 'Estimate (USD)', v.value ? v.value : '', { type: 'number', min: 0, step: '0.01', ph: '999' });
+            html += areaField('message', 'Message', v.message, { max: 4000, ph: 'What they need and any details from the inquiry' });
+        } else if (type === 'template') {
+            if (v.key) html += '<input type="hidden" name="key" value="' + esc(v.key) + '">';
+            html += textField('name', 'Template name', v.name, { req: true, max: 80, ph: 'Follow-up after a call' });
+            html += selectField('category', 'Category', TEMPLATE_CATEGORIES, v.category || 'Custom');
+            html += textField('subject', 'Subject line', v.subject, { max: 140, ph: 'Quick question about your website' });
+            html += areaField('body', 'Message', v.body, { req: true, max: 6000, ph: 'Hi {{name}}, …' });
+        } else if (type === 'time') {
+            var hoursVal = v.hours != null ? v.hours : (v.seconds ? round2(Number(v.seconds) / 3600) : '');
+            html += textField('description', 'What did you work on?', v.description, { req: true, max: 140, ph: 'Home page design, revisions, launch checks…' });
+            html += selectField('clientId', 'Client', clientOptionList(), v.clientId || '');
+            html += textField('date', 'Date', v.date || todayStr(), { type: 'date' });
+            html += textField('hours', 'Hours', hoursVal, { type: 'number', min: 0.01, step: '0.01', req: true, ph: '1.5' });
         }
         return html;
     }
@@ -2355,9 +2768,9 @@
         $('record-fields').innerHTML = buildForm(type, values);
 
         var pkgField = $('rf-package');
-        var amountField = $('rf-amount');
+        var amountField = $('rf-amount') || $('rf-value');
         if (pkgField && amountField) {
-            if (values.package && PACKAGE_PRICES[values.package] && !values.amount) {
+            if (values.package && PACKAGE_PRICES[values.package] && !values.amount && !values.value) {
                 amountField.value = PACKAGE_PRICES[values.package];
             }
             pkgField.addEventListener('change', function () {
@@ -2399,18 +2812,21 @@
             rec.email = (raw.email || '').slice(0, 120);
             rec.phone = (raw.phone || '').slice(0, 40);
             rec.status = validChoice(CLIENT_STATUS, raw.status, 'lead');
-            rec.source = (raw.source || '').slice(0, 80);
-            rec.notes = (raw.notes || '').slice(0, 2000);
+            rec.source = textVal(raw.source, 80);
+            rec.notes = textVal(raw.notes, 2000);
+            rec.checklist = normalizeChecklist(raw.checklist !== undefined ? raw.checklist : rec.checklist);
+            rec.portal = normalizePortal(raw.portal !== undefined ? raw.portal : rec.portal);
         } else if (type === 'deal') {
             if (!raw.title) return { error: 'Enter a deal name.' };
             value = parseMoney(raw.value);
             if (value === null) return { error: 'Enter a value of $0 or more, or leave it empty.' };
             if (raw.closeDate && !isDateStr(raw.closeDate)) return { error: 'Enter a valid close date, or leave it empty.' };
-            rec.title = raw.title.slice(0, 90);
+            rec.title = textVal(raw.title, 90);
             rec.clientId = clientKnown(clients, raw.clientId) ? raw.clientId : '';
+            rec.package = PACKAGE_PRICES[raw.package] ? raw.package : '';
             rec.value = value;
             rec.stage = validChoice(STAGES, raw.stage, 'lead');
-            rec.nextStep = (raw.nextStep || '').slice(0, 140);
+            rec.nextStep = textVal(raw.nextStep, 140);
             rec.closeDate = isDateStr(raw.closeDate) ? raw.closeDate : '';
             rec.updatedAt = new Date().toISOString();
         } else if (type === 'proposal') {
@@ -2432,20 +2848,97 @@
             if (value === null) return { error: 'Enter an amount of $0 or more, or leave it empty.' };
             if (raw.issued && !isDateStr(raw.issued)) return { error: 'Enter a valid issue date, or leave it empty.' };
             if (raw.dueDate && !isDateStr(raw.dueDate)) return { error: 'Enter a valid due date, or leave it empty.' };
-            rec.number = raw.number.slice(0, 30);
+            var payLink = textVal(raw.paymentLink, 500).trim();
+            if (payLink && !/^https?:\/\//i.test(payLink)) return { error: 'Enter a payment link that starts with https:// or leave it empty.' };
+            rec.number = textVal(raw.number, 30);
             rec.clientId = clientKnown(clients, raw.clientId) ? raw.clientId : '';
             rec.package = PACKAGE_PRICES[raw.package] ? raw.package : '';
             rec.amount = value;
-            rec.status = validChoice(INVOICE_STATUS, raw.status, 'draft');
             rec.issued = isDateStr(raw.issued) ? raw.issued : '';
             rec.dueDate = isDateStr(raw.dueDate) ? raw.dueDate : '';
-            rec.notes = (raw.notes || '').slice(0, 2000);
+            rec.recurring = validChoice(RECURRING_OPTIONS, raw.recurring, '');
+            rec.recurringNext = isDateStr(raw.recurringNext) ? raw.recurringNext : '';
+            rec.paymentLink = payLink;
+            rec.notes = textVal(raw.notes, 2000);
+            rec.payments = normalizePayments(raw.payments !== undefined ? raw.payments : rec.payments);
+            var invStatus = validChoice(INVOICE_STATUS, raw.status, 'draft');
+            var paymentsSum = round2(sum(rec.payments.map(function (p) { return p.amount; })));
+            if (invStatus === 'paid') {
+                rec.status = 'paid';
+                rec.amountPaid = value;
+            } else {
+                var alreadyPaid = existing && existing.amountPaid != null && existing.amountPaid !== '' ? round2(Number(existing.amountPaid)) : paymentsSum;
+                if (existing && existing.status === 'paid' && invStatus !== 'paid') alreadyPaid = paymentsSum;
+                var paidNow = Math.min(value, Math.max(0, isFinite(alreadyPaid) ? alreadyPaid : 0));
+                rec.amountPaid = round2(paidNow);
+                rec.status = (value > 0 && rec.amountPaid >= value) ? 'paid' : invStatus;
+            }
+            if (rec.status === 'paid') rec.amountPaid = value;
             rec.updatedAt = new Date().toISOString();
         } else if (type === 'note') {
             if (!raw.text) return { error: 'Write the note first.' };
             rec.clientId = clientKnown(clients, raw.clientId) ? raw.clientId : '';
             rec.type = validChoice(NOTE_TYPES, raw.type, 'note');
-            rec.text = raw.text.slice(0, 4000);
+            rec.text = textVal(raw.text, 4000);
+        } else if (type === 'task') {
+            if (!raw.title || !textVal(raw.title).trim()) return { error: 'Enter a task.' };
+            if (raw.dueDate && !isDateStr(raw.dueDate)) return { error: 'Enter a valid due date, or leave it empty.' };
+            rec.title = textVal(raw.title, 140).trim();
+            rec.clientId = clientKnown(clients, raw.clientId) ? raw.clientId : '';
+            rec.dueDate = isDateStr(raw.dueDate) ? raw.dueDate : '';
+            rec.done = toBool(raw.done);
+            rec.notes = textVal(raw.notes, 2000);
+            if (raw.autoKey !== undefined) rec.autoKey = textVal(raw.autoKey, 80);
+            rec.updatedAt = new Date().toISOString();
+        } else if (type === 'lead') {
+            if (!raw.name || !textVal(raw.name).trim()) return { error: 'Enter a name.' };
+            if (raw.email && !EMAIL_RE.test(String(raw.email))) return { error: 'Enter an email like name@example.com, or leave it empty.' };
+            value = parseMoney(raw.value);
+            if (value === null) return { error: 'Enter an estimate of $0 or more, or leave it empty.' };
+            rec.name = textVal(raw.name, 80).trim();
+            rec.business = textVal(raw.business, 80);
+            rec.email = textVal(raw.email, 120);
+            rec.phone = textVal(raw.phone, 40);
+            rec.status = validChoice(LEAD_STATUS, raw.status, 'new');
+            rec.source = textVal(raw.source, 80);
+            rec.package = PACKAGE_PRICES[raw.package] ? raw.package : '';
+            rec.value = value;
+            rec.message = textVal(raw.message, 4000);
+            rec.inquiryId = textVal(raw.inquiryId, 80);
+            rec.clientId = textVal(raw.clientId, 80);
+            rec.dealId = textVal(raw.dealId, 80);
+            rec.updatedAt = new Date().toISOString();
+        } else if (type === 'template') {
+            if (!raw.name || !textVal(raw.name).trim()) return { error: 'Enter a template name.' };
+            if (!raw.body || !textVal(raw.body).trim()) return { error: 'Write the message body.' };
+            rec.name = textVal(raw.name, 80).trim();
+            rec.category = validChoice(TEMPLATE_CATEGORIES, raw.category, 'Custom');
+            rec.subject = textVal(raw.subject, 140);
+            rec.body = textVal(raw.body, 6000);
+            rec.key = textVal(raw.key !== undefined && raw.key !== '' ? raw.key : (rec.key || ('custom-' + rec.id)), 60);
+            rec.updatedAt = new Date().toISOString();
+        } else if (type === 'time') {
+            if (!raw.description || !textVal(raw.description).trim()) return { error: 'Describe what you worked on.' };
+            var seconds = Number(raw.seconds);
+            if ((raw.seconds === undefined || raw.seconds === '') && raw.hours !== undefined && raw.hours !== '') {
+                seconds = Math.round(Number(raw.hours) * 3600);
+            }
+            if (!isFinite(seconds) || seconds <= 0) return { error: 'Enter hours above 0.' };
+            if (raw.date && !isDateStr(raw.date)) return { error: 'Enter a valid date.' };
+            var startedAt = textVal(raw.startedAt, 40) || textVal(rec.startedAt, 40);
+            var endedAt = textVal(raw.endedAt, 40) || textVal(rec.endedAt, 40);
+            rec.description = textVal(raw.description, 140).trim();
+            rec.clientId = clientKnown(clients, raw.clientId) ? raw.clientId : '';
+            rec.date = isDateStr(raw.date) ? raw.date : (isDateStr(textVal(raw.startedAt).slice(0, 10)) ? textVal(raw.startedAt).slice(0, 10) : todayStr());
+            rec.seconds = Math.min(86400 * 31, Math.round(seconds));
+            if (!startedAt) startedAt = rec.date + 'T12:00:00.000Z';
+            rec.startedAt = startedAt;
+            if (!endedAt) {
+                var startMs = new Date(startedAt).getTime();
+                endedAt = new Date((isFinite(startMs) ? startMs : Date.now()) + rec.seconds * 1000).toISOString();
+            }
+            rec.endedAt = endedAt;
+            rec.updatedAt = new Date().toISOString();
         } else {
             return { error: 'Unknown record type.' };
         }
@@ -2534,7 +3027,7 @@
         var rec = findRec(type, id);
         if (!info || !rec) return;
 
-        var label = rec.name || rec.title || rec.number || rec.text || '';
+        var label = rec.name || rec.title || rec.number || rec.text || rec.description || '';
         var text = 'Delete “' + clip(label, 60) + '”?';
 
         if (type === 'client') {
@@ -2542,11 +3035,15 @@
             var props = data.proposals.filter(function (p) { return p.clientId === id; }).length;
             var invs = data.invoices.filter(function (i) { return i.clientId === id; }).length;
             var notes = data.notes.filter(function (n) { return n.clientId === id; }).length;
+            var tasks = data.tasks.filter(function (t) { return t.clientId === id; }).length;
+            var times = data.time.filter(function (t) { return t.clientId === id; }).length;
             var parts = [];
             if (deals) parts.push(deals + (deals === 1 ? ' deal' : ' deals'));
             if (props) parts.push(props + (props === 1 ? ' proposal' : ' proposals'));
             if (invs) parts.push(invs + (invs === 1 ? ' invoice' : ' invoices'));
             if (notes) parts.push(notes + (notes === 1 ? ' note' : ' notes'));
+            if (tasks) parts.push(tasks + (tasks === 1 ? ' task' : ' tasks'));
+            if (times) parts.push(times + (times === 1 ? ' time entry' : ' time entries'));
             if (parts.length) text += ' This also removes its ' + parts.join(', ') + '.';
         }
         text += ' You cannot undo this.';
@@ -2569,7 +3066,7 @@
 
         var ids = [id];
         if (type === 'client') {
-            ['deals', 'proposals', 'invoices', 'notes'].forEach(function (coll) {
+            ['deals', 'proposals', 'invoices', 'notes', 'tasks', 'time'].forEach(function (coll) {
                 data[coll].forEach(function (rec) {
                     if (rec.clientId === id) ids.push(rec.id);
                 });
@@ -2585,6 +3082,8 @@
                 data.proposals = data.proposals.filter(function (p) { return p.clientId !== id; });
                 data.invoices = data.invoices.filter(function (i) { return i.clientId !== id; });
                 data.notes = data.notes.filter(function (n) { return n.clientId !== id; });
+                data.tasks = data.tasks.filter(function (t) { return t.clientId !== id; });
+                data.time = data.time.filter(function (t) { return t.clientId !== id; });
                 data.clients = data.clients.filter(function (c) { return c.id !== id; });
                 if (drawerClientId === id) closeDrawer();
             } else {
@@ -2656,6 +3155,8 @@
 
     function invoiceEmailText(inv, client) {
         var clientName = (client && client.name) || 'there';
+        var paid = invoicePaidAmount(inv);
+        var balance = invoiceBalance(inv);
         var lines = [
             'Hi ' + clientName + ',',
             '',
@@ -2666,23 +3167,27 @@
         ];
         if (isDateStr(inv.issued)) lines.push('Issued: ' + formatDate(inv.issued));
         if (isDateStr(inv.dueDate)) lines.push('Due: ' + formatDate(inv.dueDate));
+        if (paid > 0 && balance > 0) {
+            lines.push('Paid so far: ' + formatMoney(paid));
+            lines.push('Balance due: ' + formatMoney(balance));
+        }
+        if (inv.recurring) lines.push('Billing: ' + recurringLabel(inv));
         if (inv.notes) {
             lines.push('');
             lines.push('Notes: ' + inv.notes);
         }
         lines.push('');
-        lines.push('Payment: You pay by check in two parts: 50% when you accept this invoice, and 50% when the website is ready to launch. You own the design and code after the final payment, and I hand over all files when the site goes live.');
+        lines.push(COPY.payment);
+        if (inv.paymentLink && /^https?:\/\//i.test(inv.paymentLink)) {
+            lines.push('');
+            lines.push('Pay online: ' + inv.paymentLink);
+        }
         lines.push('');
-        lines.push('Client portal: Sign in at https://juk3p.github.io/evergladewebstudio.io/portal.html to see your invoices and project progress.');
-        lines.push('Password: [Password]');
-        lines.push('Do not share this password with anyone. Keep it private. Your sign-in shows only your own invoices and projects.');
+        lines.push('Client portal: Sign in at ' + COPY.portal + ' to see your invoices and project progress. Use the email and password I set up for you.');
         lines.push('');
-        lines.push('Questions? Just reply to this email.');
+        lines.push('Questions? Just reply to this email, or call ' + COPY.phone + '.');
         lines.push('');
-        lines.push('Julian Kepner');
-        lines.push('Founder, Everglade Web Studio');
-        lines.push('julian.kepner@icloud.com');
-        lines.push('https://juk3p.github.io/evergladewebstudio.io');
+        lines = lines.concat(COPY.signature);
         return lines.join('\n');
     }
 
@@ -2694,17 +3199,6 @@
         if (copied) toast('Invoice template copied.');
         else toast('Could not copy the invoice template. Try again.', true);
     }
-
-    var EMAIL_SIGNATURE = [
-        'Julian Kepner',
-        'Founder, Everglade Web Studio',
-        'julian.kepner@icloud.com',
-        'https://juk3p.github.io/evergladewebstudio.io'
-    ];
-
-    var EMAIL_PAYMENT = 'Payment: You pay by check in two parts: 50% when you accept the invoice, and 50% when the website is ready to launch. I send an invoice by email with the exact amount. If you are not happy with the website, you can use a revision round or ask for a full refund. You own the design and code after the final payment, and I hand over all files when the site goes live.';
-
-    var ONBOARDING_URL = 'https://juk3p.github.io/onboarding-questionairre/';
 
     function proposalEmailText(p, client) {
         var clientName = (client && client.name) || 'there';
@@ -2721,15 +3215,15 @@
         lines.push('What is included:');
         lines.push(p.notes || 'Details to follow.');
         lines.push('');
-        lines.push(EMAIL_PAYMENT);
+        lines.push(COPY.payment);
         lines.push('');
         lines.push('Next step: Reply to this email and confirm the proposal. Then I will send the invoice.');
         lines.push('');
-        lines.push('Onboarding questionnaire: When you are ready, fill out this short form about your business so I have what I need to start: ' + ONBOARDING_URL);
+        lines.push('Onboarding questionnaire: When you are ready, fill out this short form about your business so I have what I need to start: ' + COPY.onboarding);
         lines.push('');
-        lines.push('Questions? Just reply to this email.');
+        lines.push('Questions? Just reply to this email, or call ' + COPY.phone + '.');
         lines.push('');
-        lines = lines.concat(EMAIL_SIGNATURE);
+        lines = lines.concat(COPY.signature);
         return lines.join('\n');
     }
 
@@ -2754,15 +3248,15 @@
         if (Number(deal.value) > 0) lines.push('Price: ' + formatMoney(deal.value));
         if (isDateStr(deal.closeDate)) lines.push('Planned start: ' + formatDate(deal.closeDate));
         lines.push('');
-        lines.push(EMAIL_PAYMENT);
+        lines.push(COPY.payment);
         lines.push('');
-        lines.push('Limited offer: The Instagram code EVERGLADE100 gives $100 off your total, on packages and add-ons. Limited to the next 2 booked projects. Enter it in the inquiry form on my site.');
+        lines.push(COPY.offer);
         lines.push('');
         lines.push('Next step: Reply to this email to accept the proposal. Then I will send the invoice and a short list of what I need from you to start.');
         lines.push('');
-        lines.push('Questions? Just reply to this email.');
+        lines.push('Questions? Just reply to this email, or call ' + COPY.phone + '.');
         lines.push('');
-        lines = lines.concat(EMAIL_SIGNATURE);
+        lines = lines.concat(COPY.signature);
         return lines.join('\n');
     }
 
@@ -2778,7 +3272,13 @@
     async function markInvoicePaid(id) {
         var inv = findRec('invoice', id);
         if (!inv || inv.status === 'paid' || saving) return;
-        var updated = Object.assign({}, inv, { status: 'paid', updatedAt: new Date().toISOString() });
+        var amount = round2(Number(inv.amount) || 0);
+        var already = invoicePaidAmount(inv);
+        var payments = normalizePayments(inv.payments);
+        if (already > 0 && already < amount) {
+            payments.push({ id: makeId(), date: todayStr(), amount: round2(amount - already), method: 'Other', note: 'Final payment' });
+        }
+        var updated = Object.assign({}, inv, { status: 'paid', amountPaid: amount, payments: payments, updatedAt: new Date().toISOString() });
         saving = true;
         setSyncChip('Saving…');
         try {
@@ -2793,6 +3293,1457 @@
             finishSave(false);
             toast(syncErrorMessage(err), true);
         }
+    }
+
+    /* ---------- templates and merge fields ---------- */
+
+    function fillTemplate(text, ctx) {
+        return String(text || '').replace(/\{\{\s*([a-zA-Z]+)\s*\}\}/g, function (match, key) {
+            var value = ctx && ctx[key] != null ? String(ctx[key]) : '';
+            return value !== '' ? value : match;
+        });
+    }
+
+    function effectiveTemplates() {
+        var savedByKey = {};
+        data.templates.forEach(function (t) {
+            if (t && t.key) savedByKey[t.key] = t;
+        });
+        var defKeys = [];
+        var out = DEFAULT_TEMPLATES.map(function (def) {
+            defKeys.push(def.key);
+            return savedByKey[def.key] || { id: '', key: def.key, name: def.name, category: def.category, subject: def.subject, body: def.body };
+        });
+        data.templates.forEach(function (t) {
+            if (!t) return;
+            if (!t.key || defKeys.indexOf(t.key) === -1) out.push(t);
+        });
+        return out;
+    }
+
+    function templateByKey(key) {
+        var saved = null;
+        data.templates.forEach(function (t) {
+            if (t && t.key === key) saved = t;
+        });
+        if (saved) return saved;
+        for (var i = 0; i < DEFAULT_TEMPLATES.length; i++) {
+            if (DEFAULT_TEMPLATES[i].key === key) return DEFAULT_TEMPLATES[i];
+        }
+        return null;
+    }
+
+    function templateContext(client, extra) {
+        extra = extra || {};
+        return {
+            name: client ? (client.name || 'there') : '',
+            business: client ? (client.company || '') : '',
+            project: extra.project || (client && client.company ? client.company + ' website' : ''),
+            package: extra.package || '',
+            amount: extra.amount != null && extra.amount !== '' ? formatMoney(extra.amount) : '',
+            invoice: extra.invoice || '',
+            due: extra.due && isDateStr(extra.due) ? formatDate(extra.due) : (extra.due || '')
+        };
+    }
+
+    function templateMessageText(tpl, ctx) {
+        var subject = fillTemplate(tpl.subject || '', ctx);
+        var body = fillTemplate(tpl.body || '', ctx);
+        return (subject ? 'Subject: ' + subject + '\n\n' : '') + body + '\n\n' + COPY.signature.join('\n');
+    }
+
+    function renderTemplates() {
+        var list = $('template-list');
+        if (!list) return;
+        var tpls = effectiveTemplates();
+        var sel = $('template-client');
+        if (sel) {
+            var cur = sel.value;
+            sel.innerHTML = '<option value="">No client (keep placeholders)</option>' + data.clients.slice().sort(sortByName).map(function (c) {
+                return '<option value="' + esc(c.id) + '">' + esc(c.name + (c.company ? ' — ' + c.company : '')) + '</option>';
+            }).join('');
+            var stillThere = data.clients.some(function (c) { return c.id === cur; });
+            sel.value = stillThere ? cur : '';
+        }
+        list.innerHTML = tpls.map(function (t) {
+            var saved = !!t.id;
+            var custom = saved && String(t.key || '').indexOf('custom-') === 0;
+            return '<article class="ch-template-card">' +
+                '<div class="ch-template-head">' +
+                '<span class="ch-chip ' + (custom ? 'ch-chip-blue' : 'ch-chip-gray') + '">' + esc(t.category || 'Custom') + '</span>' +
+                (saved ? '' : '<span class="ch-template-builtin">Built-in</span>') +
+                '</div>' +
+                '<h3>' + esc(t.name) + '</h3>' +
+                '<p class="ch-template-subject">' + esc(t.subject || '(No subject line)') + '</p>' +
+                '<details class="ch-template-details"><summary>Preview message</summary><pre>' + esc(t.body || '') + '</pre></details>' +
+                '<div class="ch-template-actions">' +
+                '<button type="button" class="ch-icon-btn" data-action="template-copy" data-id="' + esc(t.id || '') + '" data-key="' + esc(t.key || '') + '">Copy message</button>' +
+                '<button type="button" class="ch-icon-btn" data-action="template-edit" data-id="' + esc(t.id || '') + '" data-key="' + esc(t.key || '') + '">Edit</button>' +
+                (saved ? '<button type="button" class="ch-icon-btn danger" data-action="delete" data-type="template" data-id="' + esc(t.id) + '">Delete</button>' : '') +
+                '</div></article>';
+        }).join('');
+    }
+
+    function editTemplate(id, key) {
+        if (id && findRec('template', id)) {
+            openRecordForm('template', id);
+            return;
+        }
+        for (var i = 0; i < DEFAULT_TEMPLATES.length; i++) {
+            if (DEFAULT_TEMPLATES[i].key === key) {
+                var def = DEFAULT_TEMPLATES[i];
+                openRecordForm('template', null, { name: def.name, category: def.category, subject: def.subject, body: def.body, key: def.key });
+                return;
+            }
+        }
+        openRecordForm('template');
+    }
+
+    async function copyTemplateById(id, key) {
+        var tpl = id ? findRec('template', id) : null;
+        if (!tpl) tpl = templateByKey(key);
+        if (!tpl) return;
+        var sel = $('template-client');
+        var client = sel && sel.value ? clientById(sel.value) : null;
+        var text = templateMessageText(tpl, templateContext(client, {}));
+        var copied = await copyTextToClipboard(text);
+        if (copied) toast('Message copied' + (client ? ' for ' + client.name : '') + '.');
+        else toast('Could not copy the message. Try again.', true);
+    }
+
+    /* ---------- tasks ---------- */
+
+    function taskDueLabel(task) {
+        if (!taskIsOpen(task)) return 'Done';
+        if (!isDateStr(task.dueDate)) return 'No due date';
+        if (task.dueDate === todayStr()) return 'Due today';
+        if (task.dueDate < todayStr()) return 'Overdue since ' + formatDate(task.dueDate);
+        return 'Due ' + formatDate(task.dueDate);
+    }
+
+    function renderTasks() {
+        var list = $('task-list');
+        if (!list) return;
+        var filterEl = $('task-filter');
+        var filter = filterEl ? filterEl.value : 'open';
+        var all = data.tasks.slice();
+        var open = all.filter(taskIsOpen);
+        var dueNow = open.filter(taskDueSoon);
+        var done = all.filter(function (t) { return !taskIsOpen(t); });
+
+        var summary = $('task-summary');
+        if (summary) summary.textContent = open.length + ' open · ' + dueNow.length + ' due now · ' + done.length + ' done';
+
+        var items = all.filter(function (t) {
+            if (filter === 'all') return true;
+            if (filter === 'done') return !taskIsOpen(t);
+            if (filter === 'today') return taskDueSoon(t);
+            return taskIsOpen(t);
+        });
+        items.sort(function (a, b) {
+            var da = isDateStr(a.dueDate) ? a.dueDate : '9999-99-99';
+            var db = isDateStr(b.dueDate) ? b.dueDate : '9999-99-99';
+            if (da !== db) return da.localeCompare(db);
+            return String(b.createdAt || '').localeCompare(String(a.createdAt || ''));
+        });
+
+        list.innerHTML = items.map(function (t) {
+            var cname = clientLabel(t.clientId);
+            var bits = [];
+            if (cname) bits.push(cname);
+            bits.push(taskDueLabel(t));
+            var doneOn = !taskIsOpen(t);
+            return '<article class="ch-row ch-task-row' + (doneOn ? ' is-done' : '') + '">' +
+                '<label class="ch-task-check"><input type="checkbox" data-task-toggle="' + esc(t.id) + '"' + (doneOn ? ' checked' : '') + ' aria-label="' + esc((doneOn ? 'Reopen task: ' : 'Mark task done: ') + t.title) + '"></label>' +
+                '<div class="ch-row-main">' +
+                '<h3>' + esc(t.title) + '</h3>' +
+                '<p>' + esc(bits.join(' · ')) + '</p>' +
+                (t.notes ? '<p class="ch-row-note">' + esc(clip(t.notes, 160)) + '</p>' : '') +
+                '</div>' +
+                '<div class="ch-row-side">' +
+                '<span class="ch-chip ' + (doneOn ? 'ch-chip-green' : (isDateStr(t.dueDate) && t.dueDate < todayStr() ? 'ch-chip-red' : (taskDueSoon(t) ? 'ch-chip-amber' : 'ch-chip-gray'))) + '">' + esc(doneOn ? 'Done' : (taskDueSoon(t) ? 'Due now' : 'Open')) + '</span>' +
+                '<button type="button" class="ch-icon-btn" data-action="edit" data-type="task" data-id="' + esc(t.id) + '">Edit</button>' +
+                '<button type="button" class="ch-icon-btn danger" data-action="delete" data-type="task" data-id="' + esc(t.id) + '">Delete</button>' +
+                '</div></article>';
+        }).join('');
+
+        var empty = $('task-empty');
+        if (empty) {
+            empty.hidden = items.length > 0;
+            empty.textContent = all.length ? 'No tasks match this filter.' : 'No tasks yet. Use “+ New task” to add one.';
+        }
+
+        var byClient = {};
+        open.forEach(function (t) {
+            var key = clientLabel(t.clientId) || 'No client';
+            byClient[key] = (byClient[key] || 0) + 1;
+        });
+        var rows = Object.keys(byClient).map(function (key) {
+            return { label: key, value: byClient[key], display: String(byClient[key]) };
+        });
+        setChart('chart-tasks', lineChartHtml('Open tasks by client', 'All open tasks', rows, rows.length > 0));
+    }
+
+    async function toggleTask(id, done) {
+        var task = findRec('task', id);
+        if (!task || saving) return;
+        var updated = Object.assign({}, task, { done: !!done, updatedAt: new Date().toISOString() });
+        saving = true;
+        setSyncChip('Saving…');
+        try {
+            await cloudPut('task', updated);
+            applyLocalRecord('task', updated);
+            renderAll();
+            finishSave(true);
+            toast(done ? 'Task marked done.' : 'Task reopened.');
+        } catch (err) {
+            console.error('Client Hub task save failed:', err);
+            renderAll();
+            finishSave(false);
+            toast(syncErrorMessage(err), true);
+        }
+    }
+
+    /* ---------- global search and quick add ---------- */
+
+    function isTypingTarget(el) {
+        if (!el) return false;
+        var tag = String(el.tagName || '').toLowerCase();
+        return tag === 'input' || tag === 'textarea' || tag === 'select' || el.isContentEditable;
+    }
+
+    function hideSearchResults() {
+        var box = $('global-search-results');
+        if (box) box.hidden = true;
+    }
+
+    function renderSearchResults() {
+        var input = $('global-search');
+        var box = $('global-search-results');
+        if (!input || !box) return;
+        var q = input.value.trim().toLowerCase();
+        if (q.length < 2) {
+            box.hidden = true;
+            box.innerHTML = '';
+            return;
+        }
+        var results = [];
+        function add(kind, rec, title, sub) {
+            if (results.length >= 24) return;
+            results.push({ kind: kind, id: rec.id, title: title || 'Untitled', sub: sub || '' });
+        }
+        function has(text) { return String(text || '').toLowerCase().indexOf(q) !== -1; }
+        VIEWS.forEach(function (v) {
+            if (has(v + ' report') && v === 'reports') results.push({ kind: 'view', id: 'reports', title: 'Reports', sub: 'Open view' });
+            if (v === 'tasks' && has('tasks to do')) results.push({ kind: 'view', id: 'tasks', title: 'Tasks', sub: 'Open view' });
+        });
+        data.clients.forEach(function (c) {
+            if (has([c.name, c.company, c.email, c.phone, c.source].join(' '))) add('client', c, c.name, [c.company, c.email].filter(Boolean).join(' · '));
+        });
+        data.deals.forEach(function (d) {
+            if (has([d.title, d.nextStep].join(' '))) add('deal', d, d.title, labelFor(STAGES, d.stage, '') + ' · ' + formatMoney(d.value));
+        });
+        data.proposals.forEach(function (p) {
+            if (has([p.title, p.notes].join(' '))) add('proposal', p, p.title, formatMoney(p.amount) + ' · ' + labelFor(PROPOSAL_STATUS, p.status, ''));
+        });
+        data.invoices.forEach(function (inv) {
+            if (has([inv.number, inv.notes, inv.paymentLink].join(' '))) add('invoice', inv, inv.number, formatMoney(inv.amount) + ' · ' + clientLabel(inv.clientId));
+        });
+        data.tasks.forEach(function (t) {
+            if (has([t.title, t.notes].join(' '))) add('task', t, t.title, taskDueLabel(t) + (t.clientId ? ' · ' + clientLabel(t.clientId) : ''));
+        });
+        data.leads.forEach(function (l) {
+            if (has([l.name, l.business, l.email, l.message, l.source].join(' '))) add('lead', l, l.name, [l.business, l.email].filter(Boolean).join(' · '));
+        });
+        data.notes.forEach(function (n) {
+            if (has(n.text)) add('note', n, clip(n.text, 60), labelFor(NOTE_TYPES, n.type, 'Note'));
+        });
+        data.time.forEach(function (t) {
+            if (has(t.description)) add('time', t, t.description, formatDuration(Number(t.seconds) || 0));
+        });
+        data.templates.forEach(function (t) {
+            if (has([t.name, t.subject, t.body].join(' '))) add('template', t, t.name, t.category || 'Template');
+        });
+
+        box.innerHTML = results.length ? results.map(function (r) {
+            return '<button type="button" class="ch-search-result" data-action="search-open" data-kind="' + esc(r.kind) + '" data-id="' + esc(r.id) + '">' +
+                '<span class="ch-search-kind">' + esc(r.kind === 'view' ? 'View' : labelFor(TYPE_INFO[r.kind] ? [{ id: r.kind, label: capitalize(TYPE_INFO[r.kind].noun) }] : [], r.kind, r.kind)) + '</span>' +
+                '<span class="ch-search-text"><strong>' + esc(r.title) + '</strong><small>' + esc(r.sub) + '</small></span></button>';
+        }).join('') : '<p class="ch-search-empty">No matches for “' + esc(input.value.trim()) + '”.</p>';
+        box.hidden = false;
+    }
+
+    function openSearchResult(el) {
+        var kind = el.getAttribute('data-kind');
+        var id = el.getAttribute('data-id');
+        var input = $('global-search');
+        if (input) input.value = '';
+        hideSearchResults();
+        if (kind === 'view') { setView(id); return; }
+        if (kind === 'client') { openDrawer(id); return; }
+        if (TYPE_INFO[kind]) openRecordForm(kind, id);
+    }
+
+    /* ---------- leads inbox ---------- */
+
+    function leadChipClass(status) {
+        if (status === 'converted') return 'ch-chip-green';
+        if (status === 'contacted') return 'ch-chip-blue';
+        if (status === 'archived') return 'ch-chip-gray';
+        return 'ch-chip-amber';
+    }
+
+    function leadCreatedText(lead) {
+        if (lead.createdAt) {
+            var d = new Date(lead.createdAt);
+            if (!isNaN(d.getTime())) return formatDateTime(lead.createdAt);
+        }
+        return '';
+    }
+
+    function renderLeads() {
+        var list = $('lead-list');
+        if (!list) return;
+        var items = data.leads.slice().sort(function (a, b) {
+            return String(b.createdAt || '').localeCompare(String(a.createdAt || ''));
+        });
+        var fresh = items.filter(function (l) { return l.status === 'new'; });
+        var converted = items.filter(function (l) { return l.status === 'converted'; });
+        var summary = $('leads-summary');
+        if (summary) summary.textContent = items.length + (items.length === 1 ? ' lead' : ' leads') + ' · ' + fresh.length + ' new · ' + converted.length + ' converted';
+
+        list.innerHTML = items.map(function (l) {
+            var bits = [];
+            if (l.business) bits.push(l.business);
+            if (l.email) bits.push(l.email);
+            if (l.phone) bits.push(l.phone);
+            if (l.source) bits.push('From ' + l.source);
+            if (l.package) bits.push(l.package);
+            if (Number(l.value) > 0) bits.push(formatMoney(l.value));
+            var created = leadCreatedText(l);
+            if (created) bits.push(created);
+            var linked = l.status === 'converted' && clientById(l.clientId);
+            return '<article class="ch-row ch-lead-row">' +
+                '<div class="ch-row-main">' +
+                '<h3>' + esc(l.name || 'Unnamed lead') + (linked ? ' <span class="ch-tag">Client: ' + esc(linked.name) + '</span>' : '') + '</h3>' +
+                (bits.length ? '<p>' + esc(bits.join(' · ')) + '</p>' : '') +
+                (l.message ? '<p class="ch-row-note">' + esc(clip(l.message, 220)) + '</p>' : '') +
+                '</div>' +
+                '<div class="ch-row-side">' +
+                '<span class="ch-chip ' + leadChipClass(l.status) + '">' + esc(labelFor(LEAD_STATUS, l.status, 'New')) + '</span>' +
+                (l.status !== 'converted' ? '<button type="button" class="ch-icon-btn ch-icon-accept" data-action="lead-convert" data-id="' + esc(l.id) + '">Convert</button>' : '') +
+                (l.status === 'converted' && linked ? '<button type="button" class="ch-icon-btn" data-action="open-client" data-id="' + esc(linked.id) + '">Open client</button>' : '') +
+                (l.status !== 'converted' && l.status !== 'archived' ? '<button type="button" class="ch-icon-btn" data-action="lead-archive" data-id="' + esc(l.id) + '">Archive</button>' : '') +
+                '<button type="button" class="ch-icon-btn" data-action="edit" data-type="lead" data-id="' + esc(l.id) + '">Edit</button>' +
+                '<button type="button" class="ch-icon-btn danger" data-action="delete" data-type="lead" data-id="' + esc(l.id) + '">Delete</button>' +
+                '</div></article>';
+        }).join('');
+
+        var empty = $('lead-empty');
+        if (empty) empty.hidden = items.length > 0;
+
+        var rows = LEAD_STATUS.map(function (st) {
+            var count = items.filter(function (l) { return l.status === st.id; }).length;
+            return { label: st.label + (count ? ' (' + count + ')' : ''), value: count, display: String(count) };
+        });
+        setChart('chart-leads', lineChartHtml('Leads by status', 'All leads', rows, items.length > 0));
+    }
+
+    function setLeadsStatus(message, tone) {
+        var el = $('leads-status');
+        if (!el) return;
+        el.textContent = message || '';
+        el.className = 'ch-form-status' + (tone === 'error' ? ' is-error' : tone === 'ok' ? ' is-ok' : '');
+    }
+
+    async function checkWebsiteLeads(silent) {
+        if (!currentUid || saving) return 0;
+        if (!silent) setLeadsStatus('Checking for new website leads…');
+        try {
+            var fb = await loadFirebase();
+            var snap = await fb.dbMod.getDocs(fb.dbMod.collection(fb.db, 'inquiries'));
+            var known = {};
+            data.leads.forEach(function (l) { if (l.inquiryId) known[l.inquiryId] = true; });
+            var fresh = [];
+            snap.forEach(function (docSnap) {
+                if (known[docSnap.id]) return;
+                var raw = docSnap.data() || {};
+                var f = {};
+                Object.keys(raw).forEach(function (key) {
+                    var value = raw[key];
+                    if (value && typeof value === 'object' && typeof value.toDate === 'function') value = value.toDate().toISOString();
+                    f[key] = value;
+                });
+                var pkg = PACKAGE_PRICES[f.selectedPackage] ? f.selectedPackage : '';
+                var estRaw = String(f.estimatedTotal || '').replace(/[$,\s]/g, '');
+                var est = Number(estRaw);
+                if (!isFinite(est) || est <= 0) est = pkg ? PACKAGE_PRICES[pkg] : 0;
+                var lines = [];
+                if (f.message) lines.push(String(f.message).trim());
+                var extras = [];
+                if (f.websiteType) extras.push('Website type: ' + f.websiteType);
+                if (f.budget) extras.push('Budget: ' + f.budget);
+                if (f.selectedPackage) extras.push('Package: ' + f.selectedPackage);
+                if (f.additionalServices && f.additionalServices !== 'None') extras.push('Add-ons: ' + f.additionalServices);
+                if (f.offerDiscount && f.offerDiscount !== 'None') extras.push('Offer: ' + f.offerDiscount);
+                if (f.promoCode) extras.push('Promo code: ' + f.promoCode);
+                if (f.estimatedTotal) extras.push('Estimate: ' + f.estimatedTotal);
+                if (extras.length) {
+                    if (lines.length) lines.push('');
+                    lines.push(extras.join('\n'));
+                }
+                var result = buildRecord('lead', {
+                    name: f.name || 'Website inquiry',
+                    business: f.business || '',
+                    email: f.email || '',
+                    phone: f.phone || '',
+                    status: 'new',
+                    source: 'Website',
+                    package: pkg,
+                    value: est,
+                    message: lines.join('\n'),
+                    inquiryId: docSnap.id
+                }, null);
+                if (!result.error) {
+                    if (typeof f.createdAt === 'string' && f.createdAt) result.record.createdAt = f.createdAt;
+                    fresh.push(result.record);
+                }
+            });
+            if (fresh.length) {
+                saving = true;
+                setSyncChip('Saving…');
+                try {
+                    await cloudWriteOps(fresh.map(function (rec) { return { kind: 'lead', rec: rec }; }));
+                    fresh.forEach(function (rec) { applyLocalRecord('lead', rec); });
+                } finally {
+                    saving = false;
+                    setSyncChip('');
+                }
+                renderAll();
+            }
+            if (!silent) {
+                setLeadsStatus(fresh.length ? (fresh.length === 1 ? '1 new website lead added.' : fresh.length + ' new website leads added.') : 'No new website leads.', fresh.length ? 'ok' : '');
+                if (fresh.length) toast(fresh.length === 1 ? '1 new website lead added.' : fresh.length + ' new website leads added.');
+            }
+            return fresh.length;
+        } catch (err) {
+            console.warn('Website leads check failed:', err && (err.code || err.message));
+            if (!silent) {
+                var msg = 'Could not read website leads. Check your internet connection and the inquiries rule in FIREBASE_SETUP.md.';
+                if (err && err.code === 'permission-denied') msg = 'Firestore blocked the website leads. Add the inquiries rule from FIREBASE_SETUP.md.';
+                setLeadsStatus(msg, 'error');
+            }
+            return 0;
+        }
+    }
+
+    async function archiveLead(id) {
+        var lead = findRec('lead', id);
+        if (!lead || saving) return;
+        var updated = Object.assign({}, lead, { status: 'archived', updatedAt: new Date().toISOString() });
+        saving = true;
+        setSyncChip('Saving…');
+        try {
+            await cloudPut('lead', updated);
+            applyLocalRecord('lead', updated);
+            renderAll();
+            finishSave(true);
+            toast('Lead archived.');
+        } catch (err) {
+            finishSave(false);
+            toast(syncErrorMessage(err), true);
+        }
+    }
+
+    /* ---------- one-click flows ---------- */
+
+    function buildStartTasks(clientId, dealId, projectTitle) {
+        var autoKey = 'start:' + (dealId || clientId);
+        var exists = data.tasks.some(function (t) { return t.autoKey === autoKey; });
+        if (exists) return [];
+        var now = new Date().toISOString();
+        var defs = [
+            { title: 'Send onboarding questionnaire', days: 0 },
+            { title: 'Collect content, logo, and photos', days: 3 },
+            { title: 'Confirm start date and timeline', days: 5 }
+        ];
+        return defs.map(function (d) {
+            return {
+                id: makeId(),
+                createdAt: now,
+                updatedAt: now,
+                title: d.title,
+                clientId: clientId,
+                dueDate: addDaysStr(todayStr(), d.days),
+                done: false,
+                notes: projectTitle ? 'Project: ' + projectTitle : '',
+                autoKey: autoKey
+            };
+        });
+    }
+
+    async function saveOps(ops, successMessage) {
+        saving = true;
+        setSyncChip('Saving…');
+        try {
+            await cloudWriteOps(ops);
+            ops.forEach(function (op) { applyLocalRecord(op.kind, op.rec); });
+            renderAll();
+            finishSave(true);
+            toast(successMessage);
+            if (ops.some(function (op) { return op.kind === 'invoice'; })) runRevenueSync(true);
+        } catch (err) {
+            console.error('Client Hub batch save failed:', err);
+            renderAll();
+            finishSave(false);
+            toast(syncErrorMessage(err), true);
+        }
+    }
+
+    function askLeadConvert(id) {
+        var lead = findRec('lead', id);
+        if (!lead) return;
+        if (lead.status === 'converted' && lead.clientId && clientById(lead.clientId)) {
+            openDrawer(lead.clientId);
+            return;
+        }
+        askConfirm({
+            eyebrow: 'CONVERT LEAD',
+            title: 'Turn this lead into a client?',
+            text: 'This creates an active client, a new deal in Contacted, the launch checklist, and onboarding tasks. The lead message is saved as a note.',
+            okLabel: 'Convert lead',
+            danger: false,
+            onOk: function () { performLeadConvert(id); }
+        });
+    }
+
+    async function performLeadConvert(id) {
+        var lead = findRec('lead', id);
+        if (!lead || saving) return;
+        var now = new Date().toISOString();
+        var clientRes = buildRecord('client', {
+            name: lead.name,
+            company: lead.business,
+            email: lead.email,
+            phone: lead.phone,
+            status: 'active',
+            source: lead.source || 'Website',
+            notes: lead.message || ''
+        }, null);
+        if (clientRes.error) { toast(clientRes.error, true); return; }
+        var client = clientRes.record;
+        client.checklist = defaultChecklist();
+        var dealRes = buildRecord('deal', {
+            title: (lead.business || lead.name || 'New') + ' website',
+            clientId: client.id,
+            package: lead.package || '',
+            value: Number(lead.value) > 0 ? lead.value : (PACKAGE_PRICES[lead.package] || 0),
+            stage: 'contacted',
+            nextStep: 'Reply to the inquiry and book a 15-minute call',
+            closeDate: ''
+        }, null);
+        if (dealRes.error) { toast(dealRes.error, true); return; }
+        var deal = dealRes.record;
+        var note = {
+            id: makeId(),
+            createdAt: now,
+            clientId: client.id,
+            type: 'note',
+            text: 'Website inquiry from ' + lead.name + (lead.email ? ' <' + lead.email + '>' : '') + (lead.message ? ': ' + lead.message : '')
+        };
+        var tasks = buildStartTasks(client.id, deal.id, deal.title);
+        var updatedLead = Object.assign({}, lead, { status: 'converted', clientId: client.id, dealId: deal.id, updatedAt: now });
+        var ops = [
+            { kind: 'client', rec: client },
+            { kind: 'deal', rec: deal },
+            { kind: 'lead', rec: updatedLead },
+            { kind: 'note', rec: note }
+        ].concat(tasks.map(function (t) { return { kind: 'task', rec: t }; }));
+        await saveOps(ops, 'Lead converted to client and deal.');
+        if (clientById(client.id)) openDrawer(client.id);
+    }
+
+    function askDealWin(id) {
+        var deal = findRec('deal', id);
+        if (!deal) return;
+        if (!deal.clientId || !clientById(deal.clientId)) {
+            toast('Link a client to this deal first.', true);
+            return;
+        }
+        var value = round2(Number(deal.value) || 0);
+        askConfirm({
+            eyebrow: 'WIN & START',
+            title: 'Start this project?',
+            text: 'This marks “' + deal.title + '” as won, makes the client active, adds the launch checklist and onboarding tasks' + (value > 0 ? ', and creates a 50% deposit invoice draft.' : '.'),
+            okLabel: 'Win & start',
+            danger: false,
+            onOk: function () { performDealWin(id); }
+        });
+    }
+
+    async function performDealWin(id) {
+        var deal = findRec('deal', id);
+        var client = deal ? clientById(deal.clientId) : null;
+        if (!deal || !client || saving) return;
+        var now = new Date().toISOString();
+        var checklist = normalizeChecklist(client.checklist);
+        var updatedClient = Object.assign({}, client, {
+            status: 'active',
+            checklist: checklist.length ? checklist : defaultChecklist(),
+            updatedAt: now
+        });
+        var updatedDeal = Object.assign({}, deal, { stage: 'won', updatedAt: now });
+        var tasks = buildStartTasks(client.id, deal.id, deal.title);
+        var ops = [
+            { kind: 'deal', rec: updatedDeal },
+            { kind: 'client', rec: updatedClient }
+        ].concat(tasks.map(function (t) { return { kind: 'task', rec: t }; }));
+        var value = round2(Number(deal.value) || 0);
+        var invoice = null;
+        if (value > 0) {
+            var invRes = buildRecord('invoice', {
+                number: nextInvoiceNumber(),
+                clientId: client.id,
+                package: deal.package || '',
+                amount: round2(value / 2),
+                status: 'draft',
+                issued: todayStr(),
+                dueDate: addDaysStr(todayStr(), 7),
+                recurring: '',
+                recurringNext: '',
+                paymentLink: '',
+                notes: '50% deposit for ' + deal.title + '. The remaining 50% is due before launch.'
+            }, null);
+            if (!invRes.error) {
+                invoice = invRes.record;
+                invoice.payments = [];
+                invoice.amountPaid = 0;
+                ops.push({ kind: 'invoice', rec: invoice });
+            }
+        }
+        await saveOps(ops, invoice ? 'Deal won. Deposit invoice ' + invoice.number + ' created as a draft.' : 'Deal won. Project started.');
+    }
+
+    function askProposalAccept(id) {
+        var p = findRec('proposal', id);
+        if (!p) return;
+        if (!p.clientId || !clientById(p.clientId)) {
+            toast('Add a client to this proposal first.', true);
+            return;
+        }
+        var value = round2(Number(p.amount) || 0);
+        askConfirm({
+            eyebrow: 'ACCEPT PROPOSAL',
+            title: 'Accept this proposal?',
+            text: 'This marks “' + p.title + '” as accepted, activates the client, adds the launch checklist and onboarding tasks' + (value > 0 ? ', and creates a 50% deposit invoice draft.' : '.'),
+            okLabel: 'Accept & invoice',
+            danger: false,
+            onOk: function () { performProposalAccept(id); }
+        });
+    }
+
+    async function performProposalAccept(id) {
+        var p = findRec('proposal', id);
+        var client = p ? clientById(p.clientId) : null;
+        if (!p || !client || saving) return;
+        var now = new Date().toISOString();
+        var updatedProposal = Object.assign({}, p, { status: 'accepted', updatedAt: now });
+        var checklist = normalizeChecklist(client.checklist);
+        var updatedClient = Object.assign({}, client, {
+            status: 'active',
+            checklist: checklist.length ? checklist : defaultChecklist(),
+            updatedAt: now
+        });
+        var tasks = buildStartTasks(client.id, null, p.title);
+        var ops = [
+            { kind: 'proposal', rec: updatedProposal },
+            { kind: 'client', rec: updatedClient }
+        ].concat(tasks.map(function (t) { return { kind: 'task', rec: t }; }));
+        var value = round2(Number(p.amount) || 0);
+        var invoice = null;
+        if (value > 0) {
+            var invRes = buildRecord('invoice', {
+                number: nextInvoiceNumber(),
+                clientId: client.id,
+                package: p.package || '',
+                amount: round2(value / 2),
+                status: 'draft',
+                issued: todayStr(),
+                dueDate: addDaysStr(todayStr(), 7),
+                recurring: '',
+                recurringNext: '',
+                paymentLink: '',
+                notes: '50% deposit for ' + p.title + '. The remaining 50% is due before launch.'
+            }, null);
+            if (!invRes.error) {
+                invoice = invRes.record;
+                invoice.payments = [];
+                invoice.amountPaid = 0;
+                ops.push({ kind: 'invoice', rec: invoice });
+            }
+        }
+        await saveOps(ops, invoice ? 'Proposal accepted. Deposit invoice ' + invoice.number + ' created as a draft.' : 'Proposal accepted. Add an invoice when you are ready.');
+    }
+
+    /* ---------- printable quote builder ---------- */
+
+    function quoteText(p) {
+        var client = clientById(p.clientId);
+        var lines = [
+            'PROPOSAL — EVERGLADE WEB STUDIO',
+            '',
+            'Prepared for: ' + (client ? client.name + (client.company ? ', ' + client.company : '') : '—'),
+            'Project: ' + (p.title || '—'),
+            'Package: ' + (p.package || 'Custom'),
+            'Investment: ' + formatMoney(p.amount)
+        ];
+        if (isDateStr(p.validUntil)) lines.push('Valid until: ' + formatDate(p.validUntil));
+        lines.push('', 'WHAT IS INCLUDED', p.notes || 'Details to follow.');
+        lines.push('', 'PAYMENT', COPY.payment);
+        lines.push('', 'NEXT STEP', 'Reply to the email and confirm that you approve this proposal. I will then send the first invoice for 50% and open your client portal.');
+        lines.push('', 'Questions? Email ' + COPY.email + ' or call ' + COPY.phone + '.');
+        lines.push('', COPY.signature.join('\n'));
+        return lines.join('\n');
+    }
+
+    function quoteHtml(p) {
+        var client = clientById(p.clientId);
+        var notes = esc(p.notes || 'Details to follow.').replace(/\n/g, '<br>');
+        return '<div class="ch-quote">' +
+            '<div class="ch-quote-top"><div><span class="ch-quote-brand">Everglade <em>Web Studio</em></span><span class="ch-quote-tag">Custom websites with clear prices</span></div>' +
+            '<div class="ch-quote-date">' + esc(formatDate(todayStr())) + '</div></div>' +
+            '<h2 id="quote-modal-title">Proposal</h2>' +
+            '<p class="ch-quote-lead">Prepared for <strong>' + esc(client ? client.name + (client.company ? ' — ' + client.company : '') : 'your business') + '</strong></p>' +
+            '<table class="ch-quote-table"><tbody>' +
+            '<tr><th>Project</th><td>' + esc(p.title || '—') + '</td></tr>' +
+            '<tr><th>Package</th><td>' + esc(p.package || 'Custom') + '</td></tr>' +
+            '<tr><th>Investment</th><td><strong>' + esc(formatMoney(p.amount)) + '</strong></td></tr>' +
+            (isDateStr(p.validUntil) ? '<tr><th>Valid until</th><td>' + esc(formatDate(p.validUntil)) + '</td></tr>' : '') +
+            '</tbody></table>' +
+            '<h3>What is included</h3><p class="ch-quote-body">' + notes + '</p>' +
+            '<h3>Payment</h3><p class="ch-quote-body">' + esc(COPY.payment) + '</p>' +
+            '<h3>How to approve</h3><p class="ch-quote-body">Reply to the proposal email and confirm that you approve the scope, price, and timeline. I will then send the first invoice for 50% and open your private client portal.</p>' +
+            '<div class="ch-quote-sign"><strong>Julian Kepner</strong><br>Founder, Everglade Web Studio<br>' + esc(COPY.email) + ' · ' + esc(COPY.phone) + '<br>' + esc(COPY.site) + '</div>' +
+            '</div>';
+    }
+
+    function openQuote(id) {
+        var p = findRec('proposal', id);
+        if (!p) return;
+        quoteProposalId = id;
+        $('quote-content').innerHTML = quoteHtml(p);
+        document.body.classList.add('ch-quote-open');
+        $('quote-modal').showModal();
+    }
+
+    async function copyQuoteText() {
+        var p = findRec('proposal', quoteProposalId);
+        if (!p) return;
+        var copied = await copyTextToClipboard(quoteText(p));
+        if (copied) toast('Quote text copied.');
+        else toast('Could not copy the quote. Try again.', true);
+    }
+
+    /* ---------- invoice payments, receipts, recurring, CSV ---------- */
+
+    function invoiceContextForTemplate(inv, client) {
+        return templateContext(client, {
+            project: inv.notes || ('Invoice ' + (inv.number || '')),
+            package: inv.package || '',
+            amount: invoiceBalance(inv) > 0 && invoicePaidAmount(inv) > 0 ? invoiceBalance(inv) : (inv.status === 'paid' ? invoicePaidAmount(inv) : inv.amount),
+            invoice: inv.number || '',
+            due: inv.dueDate || ''
+        });
+    }
+
+    async function copyInvoiceReminder(id) {
+        var inv = findRec('invoice', id);
+        if (!inv) return;
+        var tpl = templateByKey('overdue-reminder');
+        var text = templateMessageText(tpl, invoiceContextForTemplate(inv, clientById(inv.clientId)));
+        var copied = await copyTextToClipboard(text);
+        if (copied) toast('Payment reminder copied.');
+        else toast('Could not copy the reminder. Try again.', true);
+    }
+
+    async function copyInvoiceReceipt(id) {
+        var inv = findRec('invoice', id);
+        if (!inv) return;
+        var tpl = templateByKey('receipt');
+        var text = templateMessageText(tpl, invoiceContextForTemplate(inv, clientById(inv.clientId)));
+        var copied = await copyTextToClipboard(text);
+        if (copied) toast('Receipt copied.');
+        else toast('Could not copy the receipt. Try again.', true);
+    }
+
+    function openPaymentModal(id) {
+        var inv = findRec('invoice', id);
+        if (!inv) return;
+        var balance = invoiceBalance(inv);
+        if (balance <= 0) {
+            toast('This invoice is already paid in full.');
+            return;
+        }
+        paymentInvoiceId = id;
+        var name = clientLabel(inv.clientId);
+        $('payment-modal-title').textContent = 'Record payment for ' + inv.number;
+        $('payment-modal-text').textContent = (name ? name + ' · ' : '') + 'Balance due: ' + formatMoney(balance);
+        $('pay-amount').value = balance;
+        $('pay-amount').max = balance;
+        $('pay-date').value = todayStr();
+        $('pay-method').value = 'Check';
+        $('pay-note').value = '';
+        $('payment-error').hidden = true;
+        $('payment-modal').showModal();
+        $('pay-amount').focus();
+        $('pay-amount').select();
+    }
+
+    async function submitPayment(event) {
+        event.preventDefault();
+        var inv = findRec('invoice', paymentInvoiceId);
+        if (!inv || saving) return;
+        var errEl = $('payment-error');
+        function fail(msg) {
+            errEl.textContent = msg;
+            errEl.hidden = false;
+        }
+        var amount = parseMoney($('pay-amount').value);
+        if (amount === null || amount <= 0) { fail('Enter an amount above $0.'); return; }
+        var balance = invoiceBalance(inv);
+        if (amount > balance + 0.005) { fail('That is more than the balance of ' + formatMoney(balance) + '.'); return; }
+        var date = $('pay-date').value;
+        if (!isDateStr(date)) { fail('Pick a valid payment date.'); return; }
+        var method = $('pay-method').value || 'Other';
+        var note = String($('pay-note').value || '').trim().slice(0, 120);
+        var payments = normalizePayments(inv.payments);
+        payments.push({ id: makeId(), date: date, amount: round2(amount), method: method, note: note });
+        var total = round2(Number(inv.amount) || 0);
+        var paidNow = Math.min(total, round2(invoicePaidAmount(inv) + amount));
+        var updated = Object.assign({}, inv, {
+            payments: payments,
+            amountPaid: paidNow,
+            status: total > 0 && paidNow >= total ? 'paid' : 'sent',
+            updatedAt: new Date().toISOString()
+        });
+        saving = true;
+        setSyncChip('Saving…');
+        try {
+            await cloudPut('invoice', updated);
+            applyLocalRecord('invoice', updated);
+            $('payment-modal').close();
+            renderAll();
+            finishSave(true);
+            toast('Payment of ' + formatMoney(amount) + ' saved on ' + inv.number + '.');
+            runRevenueSync(true);
+        } catch (err) {
+            console.error('Client Hub payment save failed:', err);
+            finishSave(false);
+            fail(syncErrorMessage(err));
+        }
+    }
+
+    function askNextRecurringInvoice(id) {
+        var inv = findRec('invoice', id);
+        if (!inv || !recurringMonths(inv.recurring)) return;
+        var base = isDateStr(inv.recurringNext) ? inv.recurringNext : (isDateStr(inv.dueDate) ? inv.dueDate : todayStr());
+        var nextDate = addMonthsStr(base, recurringMonths(inv.recurring));
+        askConfirm({
+            eyebrow: 'NEXT CARE-PLAN INVOICE',
+            title: 'Create the next invoice?',
+            text: 'This creates a draft invoice for ' + formatMoney(inv.amount) + ' based on ' + inv.number + '. The next bill date will move to ' + formatDate(nextDate) + '.',
+            okLabel: 'Create draft',
+            danger: false,
+            onOk: function () { createNextRecurringInvoice(id, nextDate); }
+        });
+    }
+
+    async function createNextRecurringInvoice(id, nextDate) {
+        var inv = findRec('invoice', id);
+        if (!inv || saving) return;
+        var now = new Date().toISOString();
+        var res = buildRecord('invoice', {
+            number: nextInvoiceNumber(),
+            clientId: inv.clientId,
+            package: inv.package || '',
+            amount: inv.amount,
+            status: 'draft',
+            issued: todayStr(),
+            dueDate: addDaysStr(todayStr(), 14),
+            recurring: inv.recurring || '',
+            recurringNext: nextDate,
+            paymentLink: inv.paymentLink || '',
+            notes: inv.notes || ''
+        }, null);
+        if (res.error) { toast(res.error, true); return; }
+        var draft = res.record;
+        draft.payments = [];
+        draft.amountPaid = 0;
+        var oldUpdated = Object.assign({}, inv, { recurringNext: nextDate, updatedAt: now });
+        await saveOps([
+            { kind: 'invoice', rec: draft },
+            { kind: 'invoice', rec: oldUpdated }
+        ], 'Next invoice ' + draft.number + ' created as a draft.');
+    }
+
+    function csvCell(value) {
+        var s = value == null ? '' : String(value);
+        if (/[",\n\r]/.test(s)) return '"' + s.replace(/"/g, '""') + '"';
+        return s;
+    }
+
+    function downloadTextFile(filename, text, mime) {
+        try {
+            var blob = new Blob([text], { type: mime || 'text/plain;charset=utf-8' });
+            var url = URL.createObjectURL(blob);
+            var link = document.createElement('a');
+            link.href = url;
+            link.download = filename;
+            document.body.appendChild(link);
+            link.click();
+            link.remove();
+            setTimeout(function () { URL.revokeObjectURL(url); }, 1000);
+            return true;
+        } catch (e) {
+            return false;
+        }
+    }
+
+    function exportInvoicesCsv() {
+        if (!data.invoices.length) {
+            toast('No invoices to export yet.', true);
+            return;
+        }
+        var rows = [['Number', 'Client', 'Package', 'Status', 'Issued', 'Due', 'Amount', 'Paid', 'Balance', 'Recurring', 'Next bill', 'Payment link', 'Notes']];
+        data.invoices.slice().sort(function (a, b) {
+            return String(a.issued || a.createdAt || '').localeCompare(String(b.issued || b.createdAt || ''));
+        }).forEach(function (inv) {
+            var status = inv.status === 'paid' ? 'Paid' : (isOverdue(inv) ? 'Overdue' : labelFor(INVOICE_STATUS, inv.status, 'Draft'));
+            rows.push([
+                inv.number, clientLabel(inv.clientId), inv.package || '', status, inv.issued || '', inv.dueDate || '',
+                round2(inv.amount), invoicePaidAmount(inv), invoiceBalance(inv), inv.recurring || '', inv.recurringNext || '', inv.paymentLink || '', inv.notes || ''
+            ]);
+        });
+        var csv = rows.map(function (r) { return r.map(csvCell).join(','); }).join('\r\n');
+        if (downloadTextFile('everglade-invoices-' + todayStr() + '.csv', csv, 'text/csv;charset=utf-8')) toast('Invoice CSV downloaded.');
+        else toast('Could not create the CSV file.', true);
+    }
+
+    /* ---------- time tracker ---------- */
+
+    var TIMER_KEY = 'ewsClientHubTimer';
+
+    function loadTimerState() {
+        try {
+            var raw = JSON.parse(localStorage.getItem(TIMER_KEY) || 'null');
+            if (raw && typeof raw === 'object' && raw.startedAt && raw.description) {
+                return { startedAt: Number(raw.startedAt) || Date.now(), clientId: String(raw.clientId || ''), description: String(raw.description).slice(0, 140) };
+            }
+        } catch (e) { /* ignore */ }
+        return null;
+    }
+
+    function saveTimerState(state) {
+        try {
+            if (state) localStorage.setItem(TIMER_KEY, JSON.stringify(state));
+            else localStorage.removeItem(TIMER_KEY);
+        } catch (e) { /* ignore */ }
+    }
+
+    function formatDuration(seconds) {
+        var total = Math.max(0, Math.round(Number(seconds) || 0));
+        var h = Math.floor(total / 3600);
+        var m = Math.floor((total % 3600) / 60);
+        if (h > 0) return h + 'h ' + m + 'm';
+        if (m > 0) return m + 'm';
+        return Math.max(0, total) + 's';
+    }
+
+    function formatTimerClock(ms) {
+        var total = Math.max(0, Math.floor(ms / 1000));
+        var h = Math.floor(total / 3600);
+        var m = Math.floor((total % 3600) / 60);
+        var s = total % 60;
+        return (h < 10 ? '0' : '') + h + ':' + (m < 10 ? '0' : '') + m + ':' + (s < 10 ? '0' : '') + s;
+    }
+
+    function updateTimerUi() {
+        var display = $('timer-display');
+        var startBtn = $('timer-start');
+        var stopBtn = $('timer-stop');
+        var clientSel = $('timer-client');
+        var desc = $('timer-description');
+        var running = !!timer;
+        if (display) display.textContent = running ? formatTimerClock(Date.now() - timer.startedAt) : '00:00:00';
+        if (startBtn) startBtn.hidden = running;
+        if (stopBtn) stopBtn.hidden = !running;
+        if (clientSel) {
+            clientSel.disabled = running;
+            if (running) clientSel.value = timer.clientId || '';
+        }
+        if (desc) {
+            desc.disabled = running;
+            if (running && !desc.value) desc.value = timer.description || '';
+        }
+    }
+
+    function tickTimer() {
+        if (!timer) return;
+        var display = $('timer-display');
+        if (display) display.textContent = formatTimerClock(Date.now() - timer.startedAt);
+    }
+
+    function setTimerStatus(message, tone) {
+        var el = $('timer-status');
+        if (!el) return;
+        el.textContent = message || '';
+        el.className = 'ch-form-status' + (tone === 'error' ? ' is-error' : tone === 'ok' ? ' is-ok' : '');
+    }
+
+    function startTimer() {
+        if (timer) return;
+        var clientSel = $('timer-client');
+        var desc = $('timer-description');
+        var text = desc ? desc.value.trim() : '';
+        if (!text) {
+            setTimerStatus('Describe what you are working on first.', 'error');
+            if (desc) desc.focus();
+            return;
+        }
+        timer = { startedAt: Date.now(), clientId: clientSel ? clientSel.value : '', description: text.slice(0, 140) };
+        saveTimerState(timer);
+        updateTimerUi();
+        setTimerStatus('Timer running.', 'ok');
+    }
+
+    async function stopTimer() {
+        if (!timer || saving) return;
+        var state = timer;
+        var endMs = Date.now();
+        var seconds = Math.max(1, Math.round((endMs - state.startedAt) / 1000));
+        var startDate = new Date(state.startedAt);
+        var date = dateStrFromDate(startDate);
+        var rec = {
+            id: makeId(),
+            createdAt: new Date().toISOString(),
+            updatedAt: new Date().toISOString(),
+            description: state.description,
+            clientId: state.clientId && clientById(state.clientId) ? state.clientId : '',
+            date: date,
+            seconds: seconds,
+            startedAt: new Date(state.startedAt).toISOString(),
+            endedAt: new Date(endMs).toISOString()
+        };
+        timer = null;
+        saveTimerState(null);
+        updateTimerUi();
+        saving = true;
+        setSyncChip('Saving…');
+        try {
+            await cloudPut('time', rec);
+            applyLocalRecord('time', rec);
+            renderAll();
+            finishSave(true);
+            setTimerStatus('Saved ' + formatDuration(seconds) + '.', 'ok');
+            toast('Time entry saved: ' + formatDuration(seconds) + '.');
+        } catch (err) {
+            console.error('Client Hub timer save failed:', err);
+            timer = state;
+            saveTimerState(state);
+            renderAll();
+            finishSave(false);
+            setTimerStatus(syncErrorMessage(err), 'error');
+        }
+    }
+
+    function renderTime() {
+        var list = $('time-list');
+        if (!list) return;
+        var sel = $('timer-client');
+        if (sel) {
+            var cur = timer ? (timer.clientId || '') : sel.value;
+            sel.innerHTML = '<option value="">No client</option>' + data.clients.slice().sort(sortByName).map(function (c) {
+                return '<option value="' + esc(c.id) + '">' + esc(c.name + (c.company ? ' — ' + c.company : '')) + '</option>';
+            }).join('');
+            sel.value = data.clients.some(function (c) { return c.id === cur; }) ? cur : '';
+        }
+        updateTimerUi();
+
+        var entries = data.time.slice().sort(function (a, b) {
+            return String(b.startedAt || b.date || b.createdAt || '').localeCompare(String(a.startedAt || a.date || a.createdAt || ''));
+        });
+        var totalSeconds = sum(entries.map(function (e) { return Number(e.seconds) || 0; }));
+        var paidRevenue = sum(data.invoices.map(invoicePaidAmount));
+        var rate = totalSeconds > 0 ? paidRevenue / (totalSeconds / 3600) : 0;
+
+        $('time-stats').innerHTML = [
+            { label: 'Tracked time', value: formatDuration(totalSeconds), sub: entries.length + (entries.length === 1 ? ' entry' : ' entries'), accent: false },
+            { label: 'Paid revenue', value: formatMoney(paidRevenue), sub: 'From all paid invoices', accent: true },
+            { label: 'Effective hourly', value: totalSeconds > 0 ? formatMoney(rate) : '—', sub: 'Paid revenue ÷ tracked time', accent: false }
+        ].map(function (s) {
+            return '<div class="ch-stat"><span class="ch-stat-label">' + esc(s.label) + '</span><span class="ch-stat-value' + (s.accent ? ' accent' : '') + '">' + esc(s.value) + '</span><span class="ch-stat-sub">' + esc(s.sub) + '</span></div>';
+        }).join('');
+
+        list.innerHTML = entries.map(function (t) {
+            var cname = clientLabel(t.clientId);
+            var bits = [];
+            if (cname) bits.push(cname);
+            if (isDateStr(t.date)) bits.push(formatDate(t.date));
+            return '<article class="ch-row">' +
+                '<div class="ch-row-main"><h3>' + esc(t.description) + '</h3>' +
+                '<p>' + esc(bits.join(' · ')) + '</p></div>' +
+                '<div class="ch-row-side">' +
+                '<span class="ch-amount">' + esc(formatDuration(t.seconds)) + '</span>' +
+                '<button type="button" class="ch-icon-btn" data-action="edit" data-type="time" data-id="' + esc(t.id) + '">Edit</button>' +
+                '<button type="button" class="ch-icon-btn danger" data-action="delete" data-type="time" data-id="' + esc(t.id) + '">Delete</button>' +
+                '</div></article>';
+        }).join('');
+        var empty = $('time-empty');
+        if (empty) empty.hidden = entries.length > 0;
+
+        var byClient = {};
+        entries.forEach(function (t) {
+            var key = clientLabel(t.clientId) || 'No client';
+            byClient[key] = (byClient[key] || 0) + (Number(t.seconds) || 0);
+        });
+        var rows = Object.keys(byClient).map(function (key) {
+            var hours = Math.round((byClient[key] / 3600) * 100) / 100;
+            return { label: key, value: hours, display: formatDuration(byClient[key]) };
+        });
+        setChart('chart-time', lineChartHtml('Hours by client', 'All tracked time', rows, rows.length > 0));
+    }
+
+    /* ---------- reports ---------- */
+
+    function reportRowsHtml(rows, valueFormatter) {
+        var list = rows.filter(function (r) { return r.value > 0; }).sort(function (a, b) { return b.value - a.value; });
+        if (!list.length) return '<p class="ch-mini-empty">No data yet.</p>';
+        var max = list[0].value;
+        return list.map(function (r) {
+            var pct = max > 0 ? Math.max(4, Math.round((r.value / max) * 100)) : 0;
+            return '<div class="ch-report-row">' +
+                '<div class="ch-report-label"><span>' + esc(r.label) + '</span><strong>' + esc(valueFormatter ? valueFormatter(r.value) : r.value) + '</strong></div>' +
+                '<div class="ch-report-bar"><span style="width:' + pct + '%"></span></div></div>';
+        }).join('');
+    }
+
+    function renderReports() {
+        if (!$('report-cards')) return;
+        var clientSources = {};
+        data.clients.forEach(function (c) {
+            var s = String(c.source || '').trim() || 'Unknown';
+            clientSources[s] = (clientSources[s] || 0) + 1;
+        });
+        data.leads.forEach(function (l) {
+            if (l.status === 'converted' && clientById(l.clientId)) return;
+            var s = String(l.source || '').trim() || 'Unknown';
+            clientSources[s] = (clientSources[s] || 0) + 1;
+        });
+        var totalLeads = sum(Object.keys(clientSources).map(function (k) { return clientSources[k]; }));
+
+        var won = data.deals.filter(function (d) { return d.stage === 'won'; });
+        var lost = data.deals.filter(function (d) { return d.stage === 'lost'; });
+        var closed = won.length + lost.length;
+        var winRate = closed > 0 ? Math.round((won.length / closed) * 100) : null;
+        var wonValues = won.map(function (d) { return Number(d.value) || 0; }).filter(function (v) { return v > 0; });
+        var avgDeal = wonValues.length ? sum(wonValues) / wonValues.length : 0;
+        var paidTotal = sum(data.invoices.map(invoicePaidAmount));
+        var outstanding = sum(data.invoices.map(invoiceBalance));
+
+        var cards = [
+            { label: 'Total leads', value: String(totalLeads), sub: Object.keys(clientSources).length + ' source' + (Object.keys(clientSources).length === 1 ? '' : 's'), accent: false },
+            { label: 'Win rate', value: winRate === null ? '—' : winRate + '%', sub: won.length + ' won · ' + lost.length + ' lost', accent: true },
+            { label: 'Average won deal', value: avgDeal > 0 ? formatMoney(avgDeal) : '—', sub: won.length + ' won deal' + (won.length === 1 ? '' : 's'), accent: false },
+            { label: 'Paid revenue', value: formatMoney(paidTotal), sub: 'All invoices', accent: true },
+            { label: 'Outstanding', value: formatMoney(outstanding), sub: 'Unpaid balance', accent: false }
+        ];
+        $('report-cards').innerHTML = cards.map(function (s) {
+            return '<div class="ch-stat"><span class="ch-stat-label">' + esc(s.label) + '</span><span class="ch-stat-value' + (s.accent ? ' accent' : '') + '">' + esc(s.value) + '</span><span class="ch-stat-sub">' + esc(s.sub) + '</span></div>';
+        }).join('');
+
+        $('report-sources').innerHTML = reportRowsHtml(Object.keys(clientSources).map(function (k) {
+            return { label: k, value: clientSources[k] };
+        }));
+
+        var packageRevenue = {};
+        var sourceRevenue = {};
+        data.invoices.forEach(function (inv) {
+            var paid = invoicePaidAmount(inv);
+            if (paid <= 0) return;
+            var pkg = inv.package || 'Custom / no package';
+            packageRevenue[pkg] = (packageRevenue[pkg] || 0) + paid;
+            var c = clientById(inv.clientId);
+            var src = c && c.source && String(c.source).trim() ? String(c.source).trim() : 'Unknown';
+            sourceRevenue[src] = (sourceRevenue[src] || 0) + paid;
+        });
+        $('report-packages').innerHTML = reportRowsHtml(Object.keys(packageRevenue).map(function (k) {
+            return { label: k, value: packageRevenue[k] };
+        }), formatMoney);
+        $('report-revenue-sources').innerHTML = reportRowsHtml(Object.keys(sourceRevenue).map(function (k) {
+            return { label: k, value: sourceRevenue[k] };
+        }), formatMoney);
+
+        /* Paid revenue by month for the last 6 months. */
+        var now = new Date();
+        var months = [];
+        for (var i = 5; i >= 0; i--) {
+            var start = new Date(now.getFullYear(), now.getMonth() - i, 1);
+            months.push({
+                key: start.getFullYear() + '-' + pad2(start.getMonth() + 1),
+                label: start.toLocaleDateString('en-US', { month: 'short' }),
+                total: 0
+            });
+        }
+        var monthMap = {};
+        months.forEach(function (m) { monthMap[m.key] = m; });
+        data.invoices.forEach(function (inv) {
+            var payments = normalizePayments(inv.payments);
+            if (payments.length) {
+                payments.forEach(function (p) {
+                    var key = String(p.date || '').slice(0, 7);
+                    if (monthMap[key]) monthMap[key].total += p.amount;
+                });
+                return;
+            }
+            var paid = invoicePaidAmount(inv);
+            if (paid <= 0) return;
+            var d = isDateStr(inv.issued) ? inv.issued : (typeof inv.updatedAt === 'string' ? inv.updatedAt.slice(0, 10) : '');
+            var k = String(d || '').slice(0, 7);
+            if (monthMap[k]) monthMap[k].total += paid;
+        });
+        var revenueRows = months.map(function (m) {
+            var val = round2(m.total);
+            return { label: m.label, value: val, display: formatMoney(val) };
+        });
+        setChart('chart-reports', lineChartHtml('Paid revenue by month', 'Last 6 months', revenueRows, sum(revenueRows.map(function (r) { return r.value; })) > 0));
+    }
+
+    /* ---------- client drawer extras: checklist, tasks, portal sync ---------- */
+
+    function checklistProgress(client) {
+        var list = normalizeChecklist(client && client.checklist);
+        var done = list.filter(function (i) { return i.done; }).length;
+        return { done: done, total: list.length, pct: list.length ? Math.round((done / list.length) * 100) : 0 };
+    }
+
+    async function saveClientUpdate(client, message) {
+        if (!client || saving) return;
+        saving = true;
+        setSyncChip('Saving…');
+        try {
+            await cloudPut('client', client);
+            applyLocalRecord('client', client);
+            renderAll();
+            finishSave(true);
+            if (message) toast(message);
+        } catch (err) {
+            console.error('Client Hub client update failed:', err);
+            renderAll();
+            finishSave(false);
+            toast(syncErrorMessage(err), true);
+        }
+    }
+
+    function toggleChecklistItem(clientId, index) {
+        var client = clientById(clientId || drawerClientId);
+        if (!client || saving) return;
+        var list = normalizeChecklist(client.checklist);
+        if (!list[index]) return;
+        list[index].done = !list[index].done;
+        var updated = Object.assign({}, client, { checklist: list, updatedAt: new Date().toISOString() });
+        saveClientUpdate(updated, list[index].done ? 'Checklist item done.' : 'Checklist item reopened.');
+    }
+
+    function addChecklistItem(form) {
+        var client = clientById(drawerClientId);
+        if (!client || saving) return;
+        var input = form.elements.label;
+        var label = String(input && input.value || '').trim();
+        if (!label) { toast('Type a checklist item first.', true); if (input) input.focus(); return; }
+        var list = normalizeChecklist(client.checklist);
+        list.push({ id: makeId(), label: label.slice(0, 140), done: false });
+        var updated = Object.assign({}, client, { checklist: list, updatedAt: new Date().toISOString() });
+        saveClientUpdate(updated, 'Checklist item added.');
+    }
+
+    function seedChecklist(clientId) {
+        var client = clientById(clientId);
+        if (!client || saving) return;
+        var list = normalizeChecklist(client.checklist);
+        if (list.length) {
+            askConfirm({
+                eyebrow: 'LAUNCH CHECKLIST',
+                title: 'Add the default checklist?',
+                text: 'This adds the 8 default launch steps to the checklist. Existing steps stay in place.',
+                okLabel: 'Add default steps',
+                danger: false,
+                onOk: function () {
+                    var merged = normalizeChecklist(client.checklist).concat(defaultChecklist());
+                    saveClientUpdate(Object.assign({}, client, { checklist: merged, updatedAt: new Date().toISOString() }), 'Default checklist added.');
+                }
+            });
+            return;
+        }
+        saveClientUpdate(Object.assign({}, client, { checklist: defaultChecklist(), updatedAt: new Date().toISOString() }), 'Default checklist added.');
+    }
+
+    function removeChecklistItem(clientId, index) {
+        var client = clientById(clientId || drawerClientId);
+        if (!client || saving) return;
+        var list = normalizeChecklist(client.checklist);
+        if (!list[index]) return;
+        list.splice(index, 1);
+        saveClientUpdate(Object.assign({}, client, { checklist: list, updatedAt: new Date().toISOString() }), 'Checklist item removed.');
+    }
+
+    async function addDrawerTask(form) {
+        if (!drawerClientId || saving) return;
+        var title = String(form.elements.title && form.elements.title.value || '').trim();
+        if (!title) { toast('Type a task first.', true); return; }
+        var dueDate = String(form.elements.dueDate && form.elements.dueDate.value || '');
+        var res = buildRecord('task', { title: title, clientId: drawerClientId, dueDate: dueDate, done: 'false', notes: '' }, null);
+        if (res.error) { toast(res.error, true); return; }
+        saving = true;
+        setSyncChip('Saving…');
+        try {
+            await cloudPut('task', res.record);
+            applyLocalRecord('task', res.record);
+            renderAll();
+            finishSave(true);
+            toast('Task added.');
+            var input = $('drawer-task-title');
+            if (input) input.focus();
+        } catch (err) {
+            finishSave(false);
+            toast(syncErrorMessage(err), true);
+        }
+    }
+
+    async function savePortalStatus(clientId) {
+        var client = clientById(clientId);
+        if (!client || !currentUid || saving) return;
+        var email = String(client.email || '').trim().toLowerCase();
+        if (!EMAIL_RE.test(email)) {
+            toast('Add a client email first. The portal uses the email to find the project.', true);
+            return;
+        }
+        var statusEl = $('portal-status');
+        var deadlineEl = $('portal-deadline');
+        var nameEl = $('portal-name');
+        var pkgEl = $('portal-package');
+        var status = statusEl ? statusEl.value : 'Not started';
+        var deadline = deadlineEl && isDateStr(deadlineEl.value) ? deadlineEl.value : '';
+        var projectName = String(nameEl && nameEl.value || '').trim().slice(0, 90) || ((client.company || client.name || 'Website') + ' website');
+        var pkg = pkgEl && PACKAGE_PRICES[pkgEl.value] ? pkgEl.value : '';
+        saving = true;
+        setSyncChip('Saving…');
+        try {
+            var fb = await loadFirebase();
+            var ref = fb.dbMod.doc(fb.db, 'clientProjects', email);
+            var snap = await fb.dbMod.getDoc(ref);
+            var docData = snap && typeof snap.exists === 'function' && snap.exists() ? (snap.data() || {}) : {};
+            var projects = Array.isArray(docData.projects) ? docData.projects.slice() : [];
+            var pid = 'hub-' + client.id;
+            var project = { id: pid, name: projectName, client: client.company || client.name || '', package: pkg, status: status, deadline: deadline };
+            var found = -1;
+            projects.forEach(function (p, i) {
+                if (!p) return;
+                if (String(p.id) === pid || (p.name === projectName && p.client === project.client)) found = i;
+            });
+            if (found !== -1) projects[found] = project;
+            else projects.push(project);
+            await fb.dbMod.setDoc(ref, { email: email, projects: projects, updatedAt: new Date().toISOString() });
+            var portal = normalizePortal({ status: status, deadline: deadline, projectName: projectName, package: pkg, updatedAt: new Date().toISOString() });
+            var updatedClient = Object.assign({}, client, { portal: portal, updatedAt: new Date().toISOString() });
+            await cloudPut('client', updatedClient);
+            applyLocalRecord('client', updatedClient);
+            renderAll();
+            finishSave(true);
+            var msg = $('portal-sync-status');
+            if (msg) { msg.textContent = 'Saved to Client Portal for ' + email + '.'; msg.className = 'ch-form-status is-ok'; }
+            toast('Project status saved to Client Portal.');
+        } catch (err) {
+            console.error('Client Portal sync failed:', err);
+            renderAll();
+            finishSave(false);
+            var note = $('portal-sync-status');
+            if (note) {
+                note.textContent = err && err.code === 'permission-denied'
+                    ? 'Firestore blocked the portal sync. Add the clientProjects rule from FIREBASE_SETUP.md.'
+                    : 'Could not save to Client Portal. Check your internet connection and try again.';
+                note.className = 'ch-form-status is-error';
+            }
+            toast('Could not save to Client Portal.', true);
+        }
+    }
+
+    /* ---------- extra wiring ---------- */
+
+    function initExtras() {
+        var search = $('global-search');
+        if (search) {
+            search.addEventListener('input', renderSearchResults);
+            search.addEventListener('focus', renderSearchResults);
+        }
+        var quickBtn = $('quick-add-btn');
+        if (quickBtn) {
+            quickBtn.addEventListener('click', function () {
+                var sel = $('quick-add-select');
+                var type = sel ? sel.value : '';
+                if (!type) { toast('Pick something to add first.', true); return; }
+                sel.value = '';
+                openRecordForm(type);
+            });
+        }
+        var taskFilter = $('task-filter');
+        if (taskFilter) taskFilter.addEventListener('change', renderTasks);
+        var exportInv = $('export-invoices-btn');
+        if (exportInv) exportInv.addEventListener('click', exportInvoicesCsv);
+        var timerStart = $('timer-start');
+        if (timerStart) timerStart.addEventListener('click', startTimer);
+        var timerStop = $('timer-stop');
+        if (timerStop) timerStop.addEventListener('click', stopTimer);
+        var paymentForm = $('payment-form');
+        if (paymentForm) paymentForm.addEventListener('submit', submitPayment);
+        var paymentCancel = $('payment-cancel');
+        if (paymentCancel) paymentCancel.addEventListener('click', function () { $('payment-modal').close(); });
+        var quoteClose = $('quote-close');
+        if (quoteClose) quoteClose.addEventListener('click', function () { $('quote-modal').close(); });
+        var quoteModal = $('quote-modal');
+        if (quoteModal) quoteModal.addEventListener('close', function () { document.body.classList.remove('ch-quote-open'); quoteProposalId = null; });
+        var quotePrint = $('quote-print');
+        if (quotePrint) quotePrint.addEventListener('click', function () { window.print(); });
+        var quoteCopy = $('quote-copy');
+        if (quoteCopy) quoteCopy.addEventListener('click', copyQuoteText);
+
+        document.addEventListener('click', function (event) {
+            if (!event.target || !event.target.closest || !event.target.closest('.ch-command-search')) hideSearchResults();
+        });
+        document.addEventListener('keydown', function (event) {
+            if ((event.ctrlKey || event.metaKey) && String(event.key || '').toLowerCase() === 'k') {
+                var s = $('global-search');
+                if (s && appView && !appView.hidden) {
+                    event.preventDefault();
+                    s.focus();
+                    s.select();
+                }
+                return;
+            }
+            if (event.key === '/' && !isTypingTarget(event.target) && appView && !appView.hidden) {
+                var s2 = $('global-search');
+                if (s2) {
+                    event.preventDefault();
+                    s2.focus();
+                }
+                return;
+            }
+            if (event.key === 'Escape') hideSearchResults();
+        });
+
+        setInterval(tickTimer, 1000);
+        var savedTimer = loadTimerState();
+        if (savedTimer) timer = savedTimer;
+        updateTimerUi();
     }
 
     /* ---------- backup ---------- */
@@ -2826,7 +4777,7 @@
             askConfirm({
                 eyebrow: 'IMPORT BACKUP',
                 title: 'Replace saved records?',
-                text: 'This replaces the clients, deals, proposals, invoices, and notes saved in your account with the backup file. You cannot undo this.',
+                text: 'This replaces all saved records in your account (clients, deals, proposals, invoices, notes, tasks, leads, templates, and time entries) with the backup file. You cannot undo this.',
                 okLabel: 'Import backup',
                 danger: false,
                 onOk: function () {
@@ -2909,6 +4860,7 @@
         $('login-form').addEventListener('submit', submitSignIn);
         $('forgot-link').addEventListener('click', sendPasswordReset);
         $('sign-out').addEventListener('click', signOut);
+        initExtras();
 
         document.addEventListener('click', handleClick);
         document.addEventListener('change', handleChange);
@@ -2927,6 +4879,16 @@
                 addDrawerNote(event.target);
                 return;
             }
+            if (event.target.id === 'drawer-task-form') {
+                event.preventDefault();
+                addDrawerTask(event.target);
+                return;
+            }
+            if (event.target.id === 'drawer-checklist-form') {
+                event.preventDefault();
+                addChecklistItem(event.target);
+                return;
+            }
             if (event.target.id === 'outlook-setup-form') {
                 event.preventDefault();
                 saveOutlookClientId();
@@ -2938,7 +4900,9 @@
             }
         });
 
-        var initial = String(location.hash || '').replace('#', '');
+        var params = null;
+        try { params = new URLSearchParams(location.search); } catch (e) { params = null; }
+        var initial = (params && params.get('view')) || String(location.hash || '').replace('#', '');
         setView(VIEWS.indexOf(initial) !== -1 ? initial : 'overview');
         handleOutlookRedirect().catch(function () { /* ignore */ }).then(startAuth);
     }
@@ -3015,6 +4979,7 @@
         editing = null;
         currentUid = null;
         saving = false;
+        leadsCheckedOnce = false;
         data = emptyData();
         setSyncChip('');
         clearHandoff();
@@ -3065,6 +5030,10 @@
             showView(appView);
             resumeOutlookReturn();
             runRevenueSync(true);
+            if (!leadsCheckedOnce) {
+                leadsCheckedOnce = true;
+                setTimeout(function () { checkWebsiteLeads(true); }, 1200);
+            }
         } catch (err) {
             console.error('Client Hub load failed:', err);
             stopListener();
@@ -3172,6 +5141,38 @@
             copyProposalEmail(id);
         } else if (action === 'copy-deal-email') {
             copyDealEmail(id);
+        } else if (action === 'invoice-payment') {
+            openPaymentModal(id);
+        } else if (action === 'invoice-reminder') {
+            copyInvoiceReminder(id);
+        } else if (action === 'invoice-receipt') {
+            copyInvoiceReceipt(id);
+        } else if (action === 'invoice-next') {
+            askNextRecurringInvoice(id);
+        } else if (action === 'proposal-accept') {
+            askProposalAccept(id);
+        } else if (action === 'quote-preview') {
+            openQuote(id);
+        } else if (action === 'deal-win') {
+            askDealWin(id);
+        } else if (action === 'lead-convert') {
+            askLeadConvert(id);
+        } else if (action === 'lead-archive') {
+            archiveLead(id);
+        } else if (action === 'check-leads') {
+            checkWebsiteLeads(false);
+        } else if (action === 'search-open') {
+            openSearchResult(actionEl);
+        } else if (action === 'template-copy') {
+            copyTemplateById(id, actionEl.getAttribute('data-key'));
+        } else if (action === 'template-edit') {
+            editTemplate(id, actionEl.getAttribute('data-key'));
+        } else if (action === 'checklist-seed') {
+            seedChecklist(actionEl.getAttribute('data-id'));
+        } else if (action === 'checklist-remove') {
+            removeChecklistItem(actionEl.getAttribute('data-id') || drawerClientId, parseInt(actionEl.getAttribute('data-index'), 10));
+        } else if (action === 'portal-sync') {
+            savePortalStatus(actionEl.getAttribute('data-id'));
         } else if (action === 'import-ig') {
             startIgImport();
         } else if (action === 'outlook-connect') {
@@ -3196,6 +5197,16 @@
         var move = event.target.closest('[data-deal-move]');
         if (move) {
             moveDeal(move.getAttribute('data-deal-move'), move.value);
+            return;
+        }
+        var taskToggle = event.target.closest('[data-task-toggle]');
+        if (taskToggle) {
+            toggleTask(taskToggle.getAttribute('data-task-toggle'), taskToggle.checked);
+            return;
+        }
+        var checkToggle = event.target.closest('[data-checklist-toggle]');
+        if (checkToggle) {
+            toggleChecklistItem(checkToggle.getAttribute('data-client-id') || drawerClientId, parseInt(checkToggle.getAttribute('data-index'), 10));
         }
     }
 

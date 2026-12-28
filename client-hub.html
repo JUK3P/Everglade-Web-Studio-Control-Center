@@ -17,7 +17,8 @@
     <link rel="apple-touch-icon" href="https://juk3p.github.io/evergladewebstudio.io/apple-touch-icon.png">
 
     <link rel="stylesheet" href="style.css?v=4">
-    <link rel="stylesheet" href="client-hub.css?v=14">
+    <link rel="stylesheet" href="client-hub.css?v=15">
+    <link rel="stylesheet" href="client-hub-v2.css?v=1">
 </head>
 
 <body>
@@ -105,10 +106,35 @@
                 <div class="welcome-meta">
                     <span class="meta-chip" id="chip-clients">0 clients</span>
                     <span class="meta-chip meta-chip-muted" id="chip-open">$0 in open deals</span>
+                    <span class="meta-chip meta-chip-muted" id="chip-tasks">0 tasks due</span>
                     <span class="meta-chip meta-chip-muted" id="sync-status">Synced to your account</span>
                     <button type="button" class="ch-signout-btn" id="sign-out">Sign Out</button>
                 </div>
             </section>
+
+            <div class="ch-command" aria-label="Search and quick add">
+                <div class="ch-command-search">
+                    <label class="ch-sr" for="global-search">Search everything</label>
+                    <input type="search" id="global-search" class="ch-search" placeholder="Search clients, deals, invoices, tasks, notes…  (Ctrl+K)" autocomplete="off">
+                    <div class="ch-search-results" id="global-search-results" hidden></div>
+                </div>
+                <div class="ch-quick-add">
+                    <label class="ch-sr" for="quick-add-select">Quick add</label>
+                    <select id="quick-add-select" class="ch-select">
+                        <option value="">+ Quick add…</option>
+                        <option value="client">Client</option>
+                        <option value="deal">Deal</option>
+                        <option value="proposal">Proposal</option>
+                        <option value="invoice">Invoice</option>
+                        <option value="task">Task</option>
+                        <option value="lead">Lead</option>
+                        <option value="note">Note</option>
+                        <option value="time">Time entry</option>
+                        <option value="template">Message template</option>
+                    </select>
+                    <button type="button" class="ch-btn ch-btn-primary" id="quick-add-btn">Add</button>
+                </div>
+            </div>
 
             <div class="ch-layout">
 
@@ -118,6 +144,11 @@
                     <button type="button" class="ch-nav-btn" data-view="clients"><span>Clients</span><span class="ch-nav-count" id="nav-count-clients">0</span></button>
                     <button type="button" class="ch-nav-btn" data-view="proposals"><span>Proposals</span><span class="ch-nav-count" id="nav-count-proposals">0</span></button>
                     <button type="button" class="ch-nav-btn" data-view="invoices"><span>Invoices</span><span class="ch-nav-count" id="nav-count-invoices">0</span></button>
+                    <button type="button" class="ch-nav-btn" data-view="tasks"><span>Tasks</span><span class="ch-nav-count" id="nav-count-tasks">0</span></button>
+                    <button type="button" class="ch-nav-btn" data-view="leads"><span>Leads</span><span class="ch-nav-count" id="nav-count-leads">0</span></button>
+                    <button type="button" class="ch-nav-btn" data-view="time"><span>Time</span><span class="ch-nav-count" id="nav-count-time">0</span></button>
+                    <button type="button" class="ch-nav-btn" data-view="templates"><span>Templates</span><span class="ch-nav-count" id="nav-count-templates">0</span></button>
+                    <button type="button" class="ch-nav-btn" data-view="reports"><span>Reports</span></button>
                     <button type="button" class="ch-nav-btn" data-view="notes"><span>Notes</span><span class="ch-nav-count" id="nav-count-notes">0</span></button>
 
                     <div class="ch-nav-foot">
@@ -151,6 +182,11 @@
                             <article class="ch-panel">
                                 <h3>Unpaid invoices <span id="ov-unpaid-count"></span></h3>
                                 <div class="ch-mini-list" id="ov-invoices"></div>
+                            </article>
+
+                            <article class="ch-panel">
+                                <h3>Tasks due <span id="ov-tasks-count"></span></h3>
+                                <div class="ch-mini-list" id="ov-tasks"></div>
                             </article>
 
                             <article class="ch-panel ch-panel-wide">
@@ -226,11 +262,144 @@
 
                         <div class="ch-toolbar">
                             <span class="ch-toolbar-note" id="invoice-totals"></span>
-                            <button type="button" class="ch-btn ch-import-btn" data-action="import-ig">Import from Invoice Generator</button>
+                            <span class="ch-toolbar-actions">
+                                <button type="button" class="ch-btn ch-import-btn" id="export-invoices-btn">Export CSV</button>
+                                <button type="button" class="ch-btn ch-import-btn" data-action="import-ig">Import from Invoice Generator</button>
+                            </span>
                         </div>
 
                         <div class="ch-list" id="invoice-list"></div>
                         <p class="ch-empty" id="invoice-empty" hidden>No invoices yet. Use “+ New invoice” to add one.</p>
+                    </section>
+
+                    <!-- TASKS -->
+                    <section class="ch-view" data-view="tasks" aria-labelledby="tasks-title" hidden>
+                        <div class="ch-view-head">
+                            <div>
+                                <h2 id="tasks-title">Tasks</h2>
+                                <p>Follow-ups, reminders, and project steps with due dates.</p>
+                            </div>
+                            <button type="button" class="ch-btn ch-btn-primary" data-action="add" data-type="task">+ New task</button>
+                        </div>
+
+                        <div class="ch-toolbar">
+                            <span class="ch-toolbar-note" id="task-summary"></span>
+                            <label class="ch-sr" for="task-filter">Filter tasks</label>
+                            <select id="task-filter" class="ch-select">
+                                <option value="open">Open tasks</option>
+                                <option value="today">Due today or overdue</option>
+                                <option value="all">All tasks</option>
+                                <option value="done">Done</option>
+                            </select>
+                        </div>
+
+                        <div class="ch-chart" id="chart-tasks"></div>
+                        <div class="ch-list" id="task-list"></div>
+                        <p class="ch-empty" id="task-empty" hidden>No tasks yet. Use “+ New task” to add one.</p>
+                    </section>
+
+                    <!-- LEADS -->
+                    <section class="ch-view" data-view="leads" aria-labelledby="leads-title" hidden>
+                        <div class="ch-view-head">
+                            <div>
+                                <h2 id="leads-title">Leads</h2>
+                                <p>New website inquiries and people you want to work with. Convert a lead into a client and deal in one click.</p>
+                            </div>
+                            <button type="button" class="ch-btn ch-btn-primary" data-action="add" data-type="lead">+ New lead</button>
+                        </div>
+
+                        <div class="ch-toolbar">
+                            <span class="ch-toolbar-note" id="leads-summary"></span>
+                            <span class="ch-toolbar-actions">
+                                <button type="button" class="ch-btn ch-btn-primary" data-action="check-leads">Check website leads</button>
+                            </span>
+                        </div>
+                        <p class="ch-form-status" id="leads-status" role="status" aria-live="polite"></p>
+                        <div class="ch-chart" id="chart-leads"></div>
+                        <div class="ch-list" id="lead-list"></div>
+                        <p class="ch-empty" id="lead-empty" hidden>No leads yet. New website inquiries show here when you press “Check website leads”.</p>
+                    </section>
+
+                    <!-- TIME -->
+                    <section class="ch-view" data-view="time" aria-labelledby="time-title" hidden>
+                        <div class="ch-view-head">
+                            <div>
+                                <h2 id="time-title">Time</h2>
+                                <p>Track time per client and see your real hourly rate.</p>
+                            </div>
+                            <button type="button" class="ch-btn" data-action="add" data-type="time">+ Manual entry</button>
+                        </div>
+
+                        <div class="ch-stats" id="time-stats"></div>
+
+                        <div class="ch-timer-card">
+                            <div class="ch-timer-fields">
+                                <div class="ch-field">
+                                    <label for="timer-client">Client</label>
+                                    <select id="timer-client" class="ch-select"></select>
+                                </div>
+                                <div class="ch-field ch-field-wide">
+                                    <label for="timer-description">What are you working on?</label>
+                                    <input type="text" id="timer-description" maxlength="140" placeholder="Home page design, revisions, launch checks…" autocomplete="off">
+                                </div>
+                            </div>
+                            <div class="ch-timer-actions">
+                                <span class="ch-timer-display" id="timer-display" aria-live="off">00:00:00</span>
+                                <button type="button" class="ch-btn ch-btn-primary" id="timer-start">Start timer</button>
+                                <button type="button" class="ch-btn ch-btn-primary" id="timer-stop" hidden>Stop and save</button>
+                            </div>
+                            <p class="ch-form-status" id="timer-status" role="status" aria-live="polite"></p>
+                        </div>
+
+                        <div class="ch-chart" id="chart-time"></div>
+                        <div class="ch-list" id="time-list"></div>
+                        <p class="ch-empty" id="time-empty" hidden>No time entries yet. Start the timer or add a manual entry.</p>
+                    </section>
+
+                    <!-- TEMPLATES -->
+                    <section class="ch-view" data-view="templates" aria-labelledby="templates-title" hidden>
+                        <div class="ch-view-head">
+                            <div>
+                                <h2 id="templates-title">Message templates</h2>
+                                <p>Reusable emails for follow-ups, reminders, and handover. Edit any template or add your own.</p>
+                            </div>
+                            <button type="button" class="ch-btn ch-btn-primary" data-action="add" data-type="template">+ New template</button>
+                        </div>
+
+                        <div class="ch-toolbar">
+                            <span class="ch-toolbar-note">Placeholders: {{name}}, {{business}}, {{package}}, {{amount}}, {{invoice}}, {{due}}, {{project}}. Pick a client to fill them when you copy.</span>
+                            <label class="ch-sr" for="template-client">Fill placeholders for client</label>
+                            <select id="template-client" class="ch-select"></select>
+                        </div>
+
+                        <div class="ch-template-grid" id="template-list"></div>
+                    </section>
+
+                    <!-- REPORTS -->
+                    <section class="ch-view" data-view="reports" aria-labelledby="reports-title" hidden>
+                        <div class="ch-view-head">
+                            <div>
+                                <h2 id="reports-title">Reports</h2>
+                                <p>Leads by source, win rate, average deal size, and revenue by package or source.</p>
+                            </div>
+                        </div>
+
+                        <div class="ch-stats" id="report-cards"></div>
+                        <div class="ch-chart" id="chart-reports"></div>
+                        <div class="ch-panels">
+                            <article class="ch-panel">
+                                <h3>Leads by source</h3>
+                                <div class="ch-report-list" id="report-sources"></div>
+                            </article>
+                            <article class="ch-panel">
+                                <h3>Revenue by package</h3>
+                                <div class="ch-report-list" id="report-packages"></div>
+                            </article>
+                            <article class="ch-panel ch-panel-wide">
+                                <h3>Revenue by lead source</h3>
+                                <div class="ch-report-list" id="report-revenue-sources"></div>
+                            </article>
+                        </div>
                     </section>
 
                     <!-- NOTES -->
@@ -310,9 +479,61 @@
         </div>
     </dialog>
 
+    <!-- PAYMENT MODAL -->
+    <dialog class="ch-modal" id="payment-modal" aria-labelledby="payment-modal-title">
+        <div class="ch-modal-card">
+            <span class="eyebrow" id="payment-modal-eyebrow">RECORD PAYMENT</span>
+            <h2 id="payment-modal-title">Record a payment</h2>
+            <p class="ch-modal-text" id="payment-modal-text"></p>
+            <form id="payment-form" novalidate>
+                <div class="ch-form-fields">
+                    <div class="ch-field">
+                        <label for="pay-amount">Amount (USD)</label>
+                        <input id="pay-amount" name="amount" type="number" min="0.01" step="0.01" inputmode="decimal" required>
+                    </div>
+                    <div class="ch-field">
+                        <label for="pay-date">Payment date</label>
+                        <input id="pay-date" name="date" type="date" required>
+                    </div>
+                    <div class="ch-field">
+                        <label for="pay-method">Method</label>
+                        <select id="pay-method" name="method">
+                            <option value="Check">Check</option>
+                            <option value="Card">Card</option>
+                            <option value="Bank transfer">Bank transfer</option>
+                            <option value="Cash">Cash</option>
+                            <option value="Other">Other</option>
+                        </select>
+                    </div>
+                    <div class="ch-field">
+                        <label for="pay-note">Note (optional)</label>
+                        <input id="pay-note" name="note" type="text" maxlength="120" placeholder="Deposit, final payment…" autocomplete="off">
+                    </div>
+                </div>
+                <p class="ch-form-error" id="payment-error" role="alert" hidden></p>
+                <div class="ch-modal-actions">
+                    <button type="button" class="ch-btn" id="payment-cancel">Cancel</button>
+                    <button type="submit" class="ch-btn ch-btn-primary" id="payment-save">Save payment</button>
+                </div>
+            </form>
+        </div>
+    </dialog>
+
+    <!-- QUOTE MODAL -->
+    <dialog class="ch-modal ch-quote-modal" id="quote-modal" aria-labelledby="quote-modal-title">
+        <div class="ch-modal-card ch-quote-card">
+            <div class="ch-quote-content" id="quote-content"></div>
+            <div class="ch-modal-actions ch-quote-actions">
+                <button type="button" class="ch-btn" id="quote-close">Close</button>
+                <button type="button" class="ch-btn" id="quote-copy">Copy quote text</button>
+                <button type="button" class="ch-btn ch-btn-primary" id="quote-print">Print / Save PDF</button>
+            </div>
+        </div>
+    </dialog>
+
     <div class="ch-toast" id="toast" role="status" aria-live="polite"></div>
 
-    <script src="client-hub.js?v=26"></script>
+    <script src="client-hub.js?v=27"></script>
 
 </body>
 </html>
