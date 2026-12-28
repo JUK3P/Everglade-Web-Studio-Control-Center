@@ -496,12 +496,14 @@ function renderSummary() {
 
     const total = goals.reduce((sum, goal) => sum + goal.amount, 0);
     const saved = goals.reduce((sum, goal) => sum + goal.saved, 0);
+    const extra = Math.round((saved - total) * 100) / 100;
     if (totalEl) {
         totalEl.textContent = "Total: " + formatMoney(Math.round(total * 100) / 100);
         totalEl.hidden = false;
     }
     if (savedTotalEl) {
-        savedTotalEl.textContent = "Saved: " + formatMoney(Math.round(saved * 100) / 100);
+        savedTotalEl.textContent = "Saved: " + formatMoney(Math.round(saved * 100) / 100) +
+            (extra > 0.005 ? " (" + formatMoney(extra) + " extra)" : "");
         savedTotalEl.hidden = false;
     }
 }
@@ -888,9 +890,11 @@ function buildViewItem(goal) {
     const head = document.createElement("div");
     head.className = "goal-progress-head";
 
+    const extra = Math.max(0, Math.round((goal.saved - goal.amount) * 100) / 100);
     const savedText = document.createElement("span");
     savedText.className = "goal-saved";
-    savedText.textContent = formatMoney(goal.saved) + " of " + formatMoney(goal.amount) + " saved";
+    savedText.textContent = formatMoney(goal.saved) + " of " + formatMoney(goal.amount) + " saved" +
+        (extra > 0.005 ? " (" + formatMoney(extra) + " extra)" : "");
 
     const percentText = document.createElement("span");
     percentText.className = "goal-percent" + (complete ? " is-complete" : "");

@@ -313,6 +313,7 @@
         var newLeads = [];
         var goalSaved = 0;
         var goalTotal = 0;
+        var goalExtra = 0;
 
         records.forEach(function (rec) {
             if (rec.kind === "client" && rec.id) {
@@ -412,8 +413,11 @@
 
         (Array.isArray(goals) ? goals : []).forEach(function (goal) {
             if (!goal || typeof goal !== "object") return;
-            goalTotal += Math.max(0, num(goal.amount));
-            goalSaved += Math.max(0, num(goal.saved));
+            var target = Math.max(0, num(goal.amount));
+            var saved = Math.max(0, num(goal.saved));
+            goalTotal += target;
+            goalSaved += saved;
+            goalExtra += Math.max(0, saved - target);
         });
 
         dueTasks.sort(function (a, b) {
@@ -451,6 +455,7 @@
             openDealsCount: openDeals.length,
             goalSaved: roundMoney(goalSaved),
             goalTotal: roundMoney(goalTotal),
+            goalExtra: roundMoney(goalExtra),
             overdueInvoices: overdueInvoices,
             dueTasks: dueTasks,
             proposals: proposals,
@@ -491,7 +496,9 @@
             {
                 label: "Saved toward goals",
                 value: formatMoney(model.goalSaved),
-                sub: model.goalTotal > 0 ? "of " + formatMoney(model.goalTotal) + " in goals" : "No revenue goals yet",
+                sub: model.goalTotal > 0
+                    ? "of " + formatMoney(model.goalTotal) + " in goals" + (model.goalExtra > 0 ? " · " + formatMoney(model.goalExtra) + " extra" : "")
+                    : "No revenue goals yet",
                 accent: true
             }
         ];

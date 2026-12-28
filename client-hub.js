@@ -920,7 +920,7 @@
         }
     }
 
-    /* ---------- Revenue Tracker sync: paid invoices go to the oldest goal ---------- */
+    /* ---------- Revenue Tracker sync: paid invoices fill goals up to their targets ---------- */
 
     function revenueCreditAmounts(raw) {
         var map = {};
@@ -943,7 +943,7 @@
     }
 
     async function syncRevenueTracker() {
-        var res = { changed: false, added: 0, removed: 0, goalName: '', noGoal: false };
+        var res = { changed: false, added: 0, removed: 0, skipped: 0, goalName: '', goalCount: 0, noGoal: false };
         if (!currentUid) return res;
         var fb = await loadFirebase();
         var dbMod = fb.dbMod;
@@ -953,28 +953,42 @@
             res.changed = false;
             res.added = 0;
             res.removed = 0;
+            res.skipped = 0;
             res.goalName = '';
+            res.goalCount = 0;
             res.noGoal = false;
             var snap = await tx.get(ref);
             var docData = (snap && typeof snap.exists === 'function' && snap.exists() && typeof snap.data === 'function') ? (snap.data() || {}) : {};
             var credited = revenueCreditAmounts(docData.clientHubCredits);
+            var hasAppliedMap = docData.clientHubApplied && typeof docData.clientHubApplied === 'object';
+            var appliedBefore = revenueCreditAmounts(docData.clientHubApplied);
             var wanted = paidInvoiceAmounts();
             var nextCredits = {};
+            var nextApplied = {};
             var ids = {};
-            var add = 0;
-            var remove = 0;
             Object.keys(wanted).forEach(function (id) { ids[id] = true; });
             Object.keys(credited).forEach(function (id) { ids[id] = true; });
+            Object.keys(appliedBefore).forEach(function (id) { ids[id] = true; });
+            var additions = [];
+            var removals = [];
+            var add = 0;
+            var remove = 0;
             Object.keys(ids).forEach(function (id) {
                 var want = wanted[id] || 0;
                 var had = credited[id] || 0;
-                var diff = Math.round((want - had) * 100) / 100;
-                if (diff > 0) add += diff;
-                else if (diff < 0) remove += -diff;
+                /* Older docs have no applied map. Treat their credits as applied. */
+                var applied = hasAppliedMap ? (appliedBefore[id] || 0) : had;
+                var diff = round2(want - had);
+                if (diff > 0) {
+                    additions.push({ id: id, amount: diff });
+                    add = round2(add + diff);
+                } else if (diff < 0) {
+                    removals.push({ id: id, amount: round2(-diff), applied: applied });
+                    remove = round2(remove + -diff);
+                }
+                if (applied > 0) nextApplied['i_' + id] = applied;
                 if (want > 0) nextCredits['i_' + id] = want;
             });
-            add = Math.round(add * 100) / 100;
-            remove = Math.round(remove * 100) / 100;
             if (!add && !remove) return;
 
             var goals = Array.isArray(docData.goals) ? docData.goals.filter(function (g) {
@@ -985,13 +999,71 @@
                 return;
             }
 
-            var oldest = goals[0];
-            var saved = Math.round((Number(oldest.saved) || 0) * 100) / 100;
-            var nextSaved = Math.round((saved + add - remove) * 100) / 100;
-            if (nextSaved < 0) nextSaved = 0;
-            var delta = Math.round((nextSaved - saved) * 100) / 100;
-            oldest.saved = nextSaved;
-            goals[0] = oldest;
+            function goalAmount(value) {
+                var n = Number(value);
+                return isFinite(n) && n > 0 ? round2(n) : 0;
+            }
+
+            var priorTotal = round2(goals.reduce(function (sum, g) {
+                return sum + goalAmount(g.saved);
+            }, 0));
+            var touched = [];
+            var appliedAdd = 0;
+            var appliedRemove = 0;
+
+            /* A reduced or deleted payment comes out of the newest goals first. */
+            removals.forEach(function (item) {
+                var take = round2(Math.min(item.amount, item.applied));
+                if (take <= 0) return;
+                var leftToTake = take;
+                for (var i = goals.length - 1; i >= 0 && leftToTake > 0; i--) {
+                    var g = goals[i];
+                    var cur = goalAmount(g.saved);
+                    if (cur <= 0) continue;
+                    var part = round2(Math.min(cur, leftToTake));
+                    g.saved = round2(cur - part);
+                    leftToTake = round2(leftToTake - part);
+                    var removeName = String(g.name || 'Goal');
+                    if (touched.indexOf(removeName) === -1) touched.push(removeName);
+                }
+                var taken = round2(take - leftToTake);
+                if (taken <= 0) return;
+                appliedRemove = round2(appliedRemove + taken);
+                var appliedLeft = round2(item.applied - taken);
+                if (appliedLeft > 0) nextApplied['i_' + item.id] = appliedLeft;
+                else delete nextApplied['i_' + item.id];
+            });
+
+            /* New payments fill the oldest goals with room and stop at each target. */
+            var addLeft = add;
+            additions.forEach(function (item) {
+                if (addLeft <= 0) return;
+                var use = round2(Math.min(item.amount, addLeft));
+                var useLeft = use;
+                for (var i = 0; i < goals.length && useLeft > 0; i++) {
+                    var g = goals[i];
+                    var target = goalAmount(g.amount);
+                    if (target <= 0) continue;
+                    var cur = goalAmount(g.saved);
+                    var room = round2(target - cur);
+                    if (room <= 0) continue;
+                    var part = round2(Math.min(room, useLeft));
+                    if (part <= 0) continue;
+                    g.saved = round2(cur + part);
+                    useLeft = round2(useLeft - part);
+                    var addName = String(g.name || 'Goal');
+                    if (touched.indexOf(addName) === -1) touched.push(addName);
+                }
+                var used = round2(use - useLeft);
+                if (used <= 0) return;
+                appliedAdd = round2(appliedAdd + used);
+                addLeft = round2(addLeft - used);
+                var appliedSoFar = Number(nextApplied['i_' + item.id]) || 0;
+                nextApplied['i_' + item.id] = round2(appliedSoFar + used);
+            });
+
+            var skipped = round2(Math.max(0, add - appliedAdd));
+            var delta = round2(appliedAdd - appliedRemove);
 
             /* Keep the money history that Revenue Tracker uses for its chart. */
             var stamp = new Date().toISOString();
@@ -1001,26 +1073,21 @@
             }).map(function (entry) {
                 return { at: String(entry.at || ''), delta: Number(entry.delta) || 0 };
             }) : [];
-            if (!hadLog) {
-                var priorSaved = 0;
-                goals.forEach(function (g, index) {
-                    if (index === 0) return;
-                    priorSaved += Math.round((Number(g.saved) || 0) * 100) / 100;
-                });
-                priorSaved = Math.round((priorSaved + saved) * 100) / 100;
-                if (priorSaved > 0) savingsLog.push({ at: stamp, delta: priorSaved });
-            }
+            if (!hadLog && priorTotal > 0) savingsLog.push({ at: stamp, delta: priorTotal });
             if (delta !== 0) savingsLog.push({ at: stamp, delta: delta });
 
             tx.set(ref, {
                 goals: goals,
                 clientHubCredits: nextCredits,
+                clientHubApplied: nextApplied,
                 savingsLog: savingsLog,
                 updatedAt: dbMod.serverTimestamp()
             });
-            res.goalName = String(oldest.name || 'Goal');
-            res.added = delta > 0 ? delta : 0;
-            res.removed = delta < 0 ? -delta : 0;
+            res.goalName = touched.length ? touched[0] : String((goals[0] && goals[0].name) || 'Goal');
+            res.goalCount = touched.length;
+            res.added = appliedAdd;
+            res.removed = appliedRemove;
+            res.skipped = skipped;
             res.changed = delta !== 0;
         });
         return res;
@@ -1030,16 +1097,23 @@
         try {
             var res = await syncRevenueTracker();
             if (!res || !showToast) return res;
-            if (res.changed) {
-                if (res.added > 0 && res.removed > 0) {
-                    toast('Revenue Tracker goal “' + res.goalName + '” updated. Added ' + formatMoney(res.added) + ' and removed ' + formatMoney(res.removed) + '.');
-                } else if (res.added > 0) {
-                    toast('Added ' + formatMoney(res.added) + ' to Revenue Tracker goal “' + res.goalName + '”.');
-                } else if (res.removed > 0) {
-                    toast('Removed ' + formatMoney(res.removed) + ' from Revenue Tracker goal “' + res.goalName + '”.');
-                }
-            } else if (res.noGoal) {
+            if (res.noGoal) {
                 toast('No goal in Revenue Tracker yet. Add a goal there to track paid invoices.');
+                return res;
+            }
+            var goalPhrase = res.goalCount > 1 ? 'goals' : 'goal “' + res.goalName + '”';
+            if (res.added > 0 && res.removed > 0) {
+                var bothMsg = 'Revenue Tracker ' + goalPhrase + ' updated. Added ' + formatMoney(res.added) + ' and removed ' + formatMoney(res.removed) + '.';
+                if (res.skipped > 0) bothMsg += ' ' + formatMoney(res.skipped) + ' not added because goals are full.';
+                toast(bothMsg);
+            } else if (res.added > 0) {
+                var addMsg = 'Added ' + formatMoney(res.added) + ' to Revenue Tracker ' + goalPhrase + '.';
+                if (res.skipped > 0) addMsg += ' ' + formatMoney(res.skipped) + ' not added because goals are full.';
+                toast(addMsg);
+            } else if (res.removed > 0) {
+                toast('Removed ' + formatMoney(res.removed) + ' from Revenue Tracker ' + goalPhrase + '.');
+            } else if (res.skipped > 0) {
+                toast(formatMoney(res.skipped) + ' from paid invoices not added to savings because goals are full.');
             }
             return res;
         } catch (err) {

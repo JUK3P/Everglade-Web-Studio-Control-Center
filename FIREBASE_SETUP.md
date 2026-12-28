@@ -24,17 +24,53 @@ service cloud.firestore {
         && request.auth.uid == 'PASTE_YOUR_FIREBASE_UID_HERE';
     }
 
-    // Website inquiry form: anyone can create a lead, only you can read it.
-    match /inquiries/{inquiryId} {
-      allow create: if request.resource.data.keys().hasAll(['name', 'email', 'createdAt'])
+    // Website inquiry form: accepts only the 13 website form fields
+    // with size limits. Extra fields and wrong types are rejected.
+    function isValidInquiry() {
+      return request.resource.data.keys().hasOnly([
+          'name', 'email', 'business', 'websiteType', 'budget', 'message',
+          'selectedPackage', 'startingPrice', 'additionalServices',
+          'estimatedTotal', 'offerDiscount', 'promoCode', 'createdAt'
+        ])
+        && request.resource.data.keys().hasAll([
+          'name', 'email', 'business', 'websiteType', 'budget', 'message',
+          'selectedPackage', 'startingPrice', 'additionalServices',
+          'estimatedTotal', 'offerDiscount', 'promoCode', 'createdAt'
+        ])
         && request.resource.data.name is string
         && request.resource.data.name.size() > 0
-        && request.resource.data.name.size() <= 200
+        && request.resource.data.name.size() <= 120
         && request.resource.data.email is string
-        && request.resource.data.email.size() <= 200
+        && request.resource.data.email.size() >= 5
+        && request.resource.data.email.size() <= 254
+        && request.resource.data.email.matches('^[^@]+@[^@]+[.][^@]+$')
+        && request.resource.data.business is string
+        && request.resource.data.business.size() <= 160
+        && request.resource.data.websiteType is string
+        && request.resource.data.websiteType.size() <= 80
+        && request.resource.data.budget is string
+        && request.resource.data.budget.size() <= 80
         && request.resource.data.message is string
-        && request.resource.data.message.size() <= 5000
+        && request.resource.data.message.size() > 0
+        && request.resource.data.message.size() <= 3000
+        && request.resource.data.selectedPackage is string
+        && request.resource.data.selectedPackage.size() <= 80
+        && request.resource.data.startingPrice is string
+        && request.resource.data.startingPrice.size() <= 40
+        && request.resource.data.additionalServices is string
+        && request.resource.data.additionalServices.size() <= 600
+        && request.resource.data.estimatedTotal is string
+        && request.resource.data.estimatedTotal.size() <= 40
+        && request.resource.data.offerDiscount is string
+        && request.resource.data.offerDiscount.size() <= 120
+        && request.resource.data.promoCode is string
+        && request.resource.data.promoCode.size() <= 60
         && request.resource.data.createdAt is timestamp;
+    }
+
+    // Website inquiry form: anyone can create a lead, only you can read it.
+    match /inquiries/{inquiryId} {
+      allow create: if isValidInquiry();
       allow read, update, delete: if isOwner();
     }
 
@@ -62,6 +98,26 @@ service cloud.firestore {
 ```
 
 If your current rules already have `clientHub` or `revenue` blocks, replace them with the blocks above. Do not remove the rules for `clients` or `promoStats`.
+
+The `inquiries` rule accepts only these 13 fields, with these limits:
+
+| Field | Type | Limit |
+| --- | --- | --- |
+| `name` | string | 1–120 characters |
+| `email` | string | 5–254 characters, one `@` and a dot after it |
+| `business` | string | up to 160 characters |
+| `websiteType` | string | up to 80 characters |
+| `budget` | string | up to 80 characters |
+| `message` | string | 1–3000 characters |
+| `selectedPackage` | string | up to 80 characters |
+| `startingPrice` | string | up to 40 characters |
+| `additionalServices` | string | up to 600 characters |
+| `estimatedTotal` | string | up to 40 characters |
+| `offerDiscount` | string | up to 120 characters |
+| `promoCode` | string | up to 60 characters |
+| `createdAt` | timestamp | required |
+
+All 13 fields must be present. Any other field is rejected. The website cuts each field to its limit before it sends the inquiry.
 
 ## 3. How the new data flows
 
