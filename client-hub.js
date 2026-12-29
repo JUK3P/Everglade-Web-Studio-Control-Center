@@ -137,7 +137,7 @@
         site: 'https://juk3p.github.io/evergladewebstudio.io',
         portal: 'https://juk3p.github.io/evergladewebstudio.io/portal.html',
         onboarding: 'https://juk3p.github.io/onboarding-questionairre/',
-        payment: 'Payment: You can pay by check, card, or bank transfer. The price is split 50/50: the first 50% when you accept the invoice, and the second 50% when the website is ready to launch. I send an invoice by email with the exact amount. If you are not happy with the website, you can use a revision round or ask for a full refund. You own the design and code after the final payment, and I hand over all files when the site goes live.',
+        payment: 'Payment: You can pay by check only. The price is split 50/50: the first 50% when you accept the invoice, and the second 50% when the website is ready to launch. I send an invoice by email with the exact amount. If you are not happy with the website, you can use a revision round or ask for a full refund. You own the design and code after the final payment, and I hand over all files when the site goes live.',
         offer: 'Current offer: The Instagram code EVERGLADE100 gives $100 off your total, on packages and add-ons. Enter it in the inquiry form on my site.',
         signature: [
             'Julian Kepner',
@@ -179,7 +179,7 @@
             name: 'Overdue invoice reminder',
             category: 'Invoice',
             subject: 'Friendly reminder: invoice {{invoice}}',
-            body: 'Hi {{name}},\n\nThis is a friendly reminder that invoice {{invoice}} for {{project}} has a balance of {{amount}} and was due on {{due}}.\n\nYou can pay by check, card, or bank transfer. If you already sent the payment, thank you and please ignore this email.\n\nBest,\nJulian'
+            body: 'Hi {{name}},\n\nThis is a friendly reminder that invoice {{invoice}} for {{project}} has a balance of {{amount}} and was due on {{due}}.\n\nYou can pay by check only. If you already sent the payment, thank you and please ignore this email.\n\nBest,\nJulian'
         },
         {
             key: 'receipt',
