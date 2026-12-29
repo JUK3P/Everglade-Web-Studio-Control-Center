@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Everglade | Client Hub</title>
-    <meta name="description" content="Client records for Everglade Web Studio: clients, deals, proposals, invoices, and notes.">
+    <meta name="description" content="Client records for Everglade Web Studio: clients, deals, proposals, invoices, calls, and notes.">
     <meta name="robots" content="noindex">
 
     <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -128,6 +128,7 @@
                         <option value="invoice">Invoice</option>
                         <option value="task">Task</option>
                         <option value="lead">Lead</option>
+                        <option value="call">Call</option>
                         <option value="note">Note</option>
                         <option value="time">Time entry</option>
                         <option value="template">Message template</option>
@@ -146,6 +147,7 @@
                     <button type="button" class="ch-nav-btn" data-view="invoices"><span>Invoices</span><span class="ch-nav-count" id="nav-count-invoices">0</span></button>
                     <button type="button" class="ch-nav-btn" data-view="tasks"><span>Tasks</span><span class="ch-nav-count" id="nav-count-tasks">0</span></button>
                     <button type="button" class="ch-nav-btn" data-view="leads"><span>Leads</span><span class="ch-nav-count" id="nav-count-leads">0</span></button>
+                    <button type="button" class="ch-nav-btn" data-view="calls"><span>Calls</span><span class="ch-nav-count" id="nav-count-calls">0</span></button>
                     <button type="button" class="ch-nav-btn" data-view="time"><span>Time</span><span class="ch-nav-count" id="nav-count-time">0</span></button>
                     <button type="button" class="ch-nav-btn" data-view="templates"><span>Templates</span><span class="ch-nav-count" id="nav-count-templates">0</span></button>
                     <button type="button" class="ch-nav-btn" data-view="reports"><span>Reports</span></button>
@@ -318,6 +320,22 @@
                         <div class="ch-chart" id="chart-leads"></div>
                         <div class="ch-list" id="lead-list"></div>
                         <p class="ch-empty" id="lead-empty" hidden>No leads yet. New website inquiries show here when you press “Check website leads”.</p>
+                    </section>
+
+                    <!-- CALLS -->
+                    <section class="ch-view" data-view="calls" aria-labelledby="calls-title" hidden>
+                        <div class="ch-view-head">
+                            <div>
+                                <h2 id="calls-title">Calls</h2>
+                                <p>Record each call and how it went, with the next step.</p>
+                            </div>
+                            <button type="button" class="ch-btn ch-btn-primary" data-action="add" data-type="call">+ Log call</button>
+                        </div>
+
+                        <div class="ch-chart" id="chart-calls"></div>
+
+                        <div class="ch-list" id="call-list"></div>
+                        <p class="ch-empty" id="call-empty" hidden>No calls yet. Use “+ Log call” to add one.</p>
                     </section>
 
                     <!-- TIME -->
@@ -499,8 +517,6 @@
                         <label for="pay-method">Method</label>
                         <select id="pay-method" name="method">
                             <option value="Check">Check</option>
-                            <option value="Card">Card</option>
-                            <option value="Bank transfer">Bank transfer</option>
                             <option value="Cash">Cash</option>
                             <option value="Other">Other</option>
                         </select>
@@ -533,7 +549,7 @@
 
     <div class="ch-toast" id="toast" role="status" aria-live="polite"></div>
 
-    <script src="client-hub.js?v=29"></script>
+    <script src="client-hub.js?v=30"></script>
 
 </body>
 </html>

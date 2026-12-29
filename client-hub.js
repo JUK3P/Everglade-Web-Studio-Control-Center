@@ -71,6 +71,15 @@
         { id: 'email', label: 'Email' },
         { id: 'followup', label: 'Follow-up' }
     ];
+    var CALL_OUTCOMES = [
+        { id: 'great', label: 'Went great' },
+        { id: 'good', label: 'Went well' },
+        { id: 'okay', label: 'Okay' },
+        { id: 'poor', label: 'Not good' },
+        { id: 'followup', label: 'Follow-up needed' },
+        { id: 'voicemail', label: 'Left voicemail' },
+        { id: 'noanswer', label: 'No answer' }
+    ];
     var PACKAGE_OPTIONS = [
         { id: '', label: 'Custom (no package)' },
         { id: 'Starter', label: 'Starter ($599)' },
@@ -111,19 +120,21 @@
         proposal: { collection: 'proposals', noun: 'proposal' },
         invoice: { collection: 'invoices', noun: 'invoice' },
         note: { collection: 'notes', noun: 'note' },
+        call: { collection: 'calls', noun: 'call' },
         task: { collection: 'tasks', noun: 'task' },
         lead: { collection: 'leads', noun: 'lead' },
         template: { collection: 'templates', noun: 'template' },
         time: { collection: 'time', noun: 'time entry' }
     };
-    var COLLECTIONS = ['clients', 'deals', 'proposals', 'invoices', 'notes', 'tasks', 'leads', 'templates', 'time'];
-    var VIEWS = ['overview', 'pipeline', 'clients', 'proposals', 'invoices', 'tasks', 'leads', 'time', 'templates', 'reports', 'notes'];
+    var COLLECTIONS = ['clients', 'deals', 'proposals', 'invoices', 'notes', 'calls', 'tasks', 'leads', 'templates', 'time'];
+    var VIEWS = ['overview', 'pipeline', 'clients', 'proposals', 'invoices', 'tasks', 'leads', 'calls', 'time', 'templates', 'reports', 'notes'];
     var KIND_BY_COLLECTION = {
         clients: 'client',
         deals: 'deal',
         proposals: 'proposal',
         invoices: 'invoice',
         notes: 'note',
+        calls: 'call',
         tasks: 'task',
         leads: 'lead',
         templates: 'template',
@@ -1323,6 +1334,7 @@
         $('nav-count-time').textContent = data.time.length;
         $('nav-count-templates').textContent = effectiveTemplates().length;
         $('nav-count-notes').textContent = data.notes.length;
+        $('nav-count-calls').textContent = data.calls.length;
         var dueTasks = data.tasks.filter(taskDueSoon).length;
         var chipTasks = $('chip-tasks');
         if (chipTasks) chipTasks.textContent = dueTasks + (dueTasks === 1 ? ' task due' : ' tasks due');
@@ -1650,6 +1662,51 @@
         $('note-empty').hidden = items.length > 0;
     }
 
+    function callChipClass(outcome) {
+        if (outcome === 'great') return 'ch-chip-green';
+        if (outcome === 'good') return 'ch-chip-blue';
+        if (outcome === 'followup') return 'ch-chip-amber';
+        if (outcome === 'poor') return 'ch-chip-red';
+        return 'ch-chip-gray';
+    }
+
+    function renderCalls() {
+        var list = $('call-list');
+        if (!list) return;
+        var items = data.calls.slice().sort(function (a, b) {
+            var byDate = String(b.date || '').localeCompare(String(a.date || ''));
+            if (byDate !== 0) return byDate;
+            return String(b.createdAt || '').localeCompare(String(a.createdAt || ''));
+        });
+
+        list.innerHTML = items.map(function (call) {
+            var name = clientLabel(call.clientId);
+            var who = call.who || name || 'No client';
+            var bits = [];
+            if (name && call.who) bits.push(name);
+            if (isDateStr(call.date)) bits.push(formatDate(call.date));
+            return '<article class="ch-row">' +
+                '<div class="ch-row-main">' +
+                '<h3><span class="ch-chip ' + callChipClass(call.outcome) + '">' + esc(labelFor(CALL_OUTCOMES, call.outcome, 'Call')) + '</span> ' +
+                esc(who) + '</h3>' +
+                (bits.length ? '<p>' + esc(bits.join(' · ')) + '</p>' : '') +
+                (call.notes ? '<p class="ch-row-note">' + esc(call.notes) + '</p>' : '') +
+                '</div>' +
+                '<div class="ch-row-side">' +
+                '<button type="button" class="ch-icon-btn" data-action="edit" data-type="call" data-id="' + esc(call.id) + '">Edit</button>' +
+                '<button type="button" class="ch-icon-btn danger" data-action="delete" data-type="call" data-id="' + esc(call.id) + '">Delete</button>' +
+                '</div></article>';
+        }).join('');
+
+        $('call-empty').hidden = items.length > 0;
+
+        var rows = CALL_OUTCOMES.map(function (o) {
+            var count = items.filter(function (c) { return c.outcome === o.id; }).length;
+            return { label: o.label + (count ? ' (' + count + ')' : ''), value: count, display: String(count) };
+        });
+        setChart('chart-calls', lineChartHtml('Calls by outcome', 'All calls', rows, items.length > 0));
+    }
+
     function lineChartHtml(title, subtitle, items, hasData) {
         var html = '<div class="ch-chart-card">' +
             '<div class="ch-chart-head"><h3>' + esc(title) + '</h3>' +
@@ -1834,6 +1891,7 @@
         renderTemplates();
         renderReports();
         renderNotes();
+        renderCalls();
         renderCharts();
         if (drawerClientId) renderDrawer();
     }
@@ -2774,6 +2832,12 @@
             html += selectField('clientId', 'Client', clientOptionList(), v.clientId || '');
             html += selectField('type', 'Type', NOTE_TYPES, v.type || 'note');
             html += areaField('text', 'Note', v.text, { req: true, max: 4000, ph: 'Called about the menu update. Sending a quote on Friday.' });
+        } else if (type === 'call') {
+            html += textField('who', 'Who you called', v.who, { max: 80, ph: 'Jane Smith or Smith Bakery' });
+            html += selectField('clientId', 'Client (optional)', clientOptionList(), v.clientId || '');
+            html += textField('date', 'Call date', v.date || todayStr(), { type: 'date', req: true });
+            html += selectField('outcome', 'How it went', [{ id: '', label: 'Pick how it went' }].concat(CALL_OUTCOMES), v.outcome || '', { req: true });
+            html += areaField('notes', 'Notes and next step', v.notes, { max: 2000, ph: 'What you talked about and what happens next.' });
         } else if (type === 'task') {
             html += textField('title', 'Task', v.title, { req: true, max: 140, ph: 'Send follow-up email' });
             html += selectField('clientId', 'Client', clientOptionList(), v.clientId || '');
@@ -2954,6 +3018,19 @@
             rec.clientId = clientKnown(clients, raw.clientId) ? raw.clientId : '';
             rec.type = validChoice(NOTE_TYPES, raw.type, 'note');
             rec.text = textVal(raw.text, 4000);
+        } else if (type === 'call') {
+            var callWho = textVal(raw.who, 80).trim();
+            var callClientId = clientKnown(clients, raw.clientId) ? raw.clientId : '';
+            if (!callWho && !callClientId) return { error: 'Pick a client or type who you called.' };
+            if (raw.date && !isDateStr(raw.date)) return { error: 'Enter a valid call date.' };
+            var callOutcome = validChoice(CALL_OUTCOMES, raw.outcome, '');
+            if (!callOutcome) return { error: 'Pick how the call went.' };
+            rec.who = callWho;
+            rec.clientId = callClientId;
+            rec.date = isDateStr(raw.date) ? raw.date : todayStr();
+            rec.outcome = callOutcome;
+            rec.notes = textVal(raw.notes, 2000);
+            rec.updatedAt = new Date().toISOString();
         } else if (type === 'task') {
             if (!raw.title || !textVal(raw.title).trim()) return { error: 'Enter a task.' };
             if (raw.dueDate && !isDateStr(raw.dueDate)) return { error: 'Enter a valid due date, or leave it empty.' };
@@ -3101,7 +3178,7 @@
         var rec = findRec(type, id);
         if (!info || !rec) return;
 
-        var label = rec.name || rec.title || rec.number || rec.text || rec.description || '';
+        var label = rec.name || rec.title || rec.number || rec.who || rec.text || rec.description || '';
         var text = 'Delete “' + clip(label, 60) + '”?';
 
         if (type === 'client') {
@@ -3109,6 +3186,7 @@
             var props = data.proposals.filter(function (p) { return p.clientId === id; }).length;
             var invs = data.invoices.filter(function (i) { return i.clientId === id; }).length;
             var notes = data.notes.filter(function (n) { return n.clientId === id; }).length;
+            var calls = data.calls.filter(function (c) { return c.clientId === id; }).length;
             var tasks = data.tasks.filter(function (t) { return t.clientId === id; }).length;
             var times = data.time.filter(function (t) { return t.clientId === id; }).length;
             var parts = [];
@@ -3116,6 +3194,7 @@
             if (props) parts.push(props + (props === 1 ? ' proposal' : ' proposals'));
             if (invs) parts.push(invs + (invs === 1 ? ' invoice' : ' invoices'));
             if (notes) parts.push(notes + (notes === 1 ? ' note' : ' notes'));
+            if (calls) parts.push(calls + (calls === 1 ? ' call' : ' calls'));
             if (tasks) parts.push(tasks + (tasks === 1 ? ' task' : ' tasks'));
             if (times) parts.push(times + (times === 1 ? ' time entry' : ' time entries'));
             if (parts.length) text += ' This also removes its ' + parts.join(', ') + '.';
@@ -3140,7 +3219,7 @@
 
         var ids = [id];
         if (type === 'client') {
-            ['deals', 'proposals', 'invoices', 'notes', 'tasks', 'time'].forEach(function (coll) {
+            ['deals', 'proposals', 'invoices', 'notes', 'calls', 'tasks', 'time'].forEach(function (coll) {
                 data[coll].forEach(function (rec) {
                     if (rec.clientId === id) ids.push(rec.id);
                 });
@@ -3156,6 +3235,7 @@
                 data.proposals = data.proposals.filter(function (p) { return p.clientId !== id; });
                 data.invoices = data.invoices.filter(function (i) { return i.clientId !== id; });
                 data.notes = data.notes.filter(function (n) { return n.clientId !== id; });
+                data.calls = data.calls.filter(function (c) { return c.clientId !== id; });
                 data.tasks = data.tasks.filter(function (t) { return t.clientId !== id; });
                 data.time = data.time.filter(function (t) { return t.clientId !== id; });
                 data.clients = data.clients.filter(function (c) { return c.id !== id; });
@@ -3628,6 +3708,10 @@
         });
         data.leads.forEach(function (l) {
             if (has([l.name, l.business, l.email, l.message, l.source].join(' '))) add('lead', l, l.name, [l.business, l.email].filter(Boolean).join(' · '));
+        });
+        data.calls.forEach(function (c) {
+            var cname = clientLabel(c.clientId);
+            if (has([c.who, cname, c.notes, labelFor(CALL_OUTCOMES, c.outcome, '')].join(' '))) add('call', c, c.who || cname || clip(c.notes, 60) || 'Call', labelFor(CALL_OUTCOMES, c.outcome, 'Call'));
         });
         data.notes.forEach(function (n) {
             if (has(n.text)) add('note', n, clip(n.text, 60), labelFor(NOTE_TYPES, n.type, 'Note'));
@@ -4851,7 +4935,7 @@
             askConfirm({
                 eyebrow: 'IMPORT BACKUP',
                 title: 'Replace saved records?',
-                text: 'This replaces all saved records in your account (clients, deals, proposals, invoices, notes, tasks, leads, templates, and time entries) with the backup file. You cannot undo this.',
+                text: 'This replaces all saved records in your account (clients, deals, proposals, invoices, calls, notes, tasks, leads, templates, and time entries) with the backup file. You cannot undo this.',
                 okLabel: 'Import backup',
                 danger: false,
                 onOk: function () {
