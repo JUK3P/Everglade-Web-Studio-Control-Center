@@ -123,11 +123,10 @@
         call: { collection: 'calls', noun: 'call' },
         task: { collection: 'tasks', noun: 'task' },
         lead: { collection: 'leads', noun: 'lead' },
-        template: { collection: 'templates', noun: 'template' },
-        time: { collection: 'time', noun: 'time entry' }
+        template: { collection: 'templates', noun: 'template' }
     };
-    var COLLECTIONS = ['clients', 'deals', 'proposals', 'invoices', 'notes', 'calls', 'tasks', 'leads', 'templates', 'time'];
-    var VIEWS = ['overview', 'pipeline', 'clients', 'proposals', 'invoices', 'tasks', 'leads', 'calls', 'time', 'templates', 'reports', 'notes'];
+    var COLLECTIONS = ['clients', 'deals', 'proposals', 'invoices', 'notes', 'calls', 'tasks', 'leads', 'templates'];
+    var VIEWS = ['overview', 'pipeline', 'clients', 'proposals', 'invoices', 'tasks', 'leads', 'calls', 'templates', 'reports', 'notes'];
     var KIND_BY_COLLECTION = {
         clients: 'client',
         deals: 'deal',
@@ -137,8 +136,7 @@
         calls: 'call',
         tasks: 'task',
         leads: 'lead',
-        templates: 'template',
-        time: 'time'
+        templates: 'template'
     };
 
     /* One place for the business details and payment text used in every message. */
@@ -222,7 +220,40 @@
         }
     ];
 
-    var timer = null;
+    /* Saved template copies live in Firestore and override the built-in templates.
+       Rewrite the old card and bank wording when the owner signs in. */
+    function checksOnlyWording(value) {
+        var text = String(value == null ? '' : value);
+        function only(match) {
+            return /^[A-Z]/.test(match) ? 'Check only' : 'check only';
+        }
+        function onlyPlural(match) {
+            return /^[A-Z]/.test(match) ? 'Checks only' : 'checks only';
+        }
+        return text
+            .replace(/\bcheck,\s*card,?\s*or\s+bank transfer\b/gi, only)
+            .replace(/\bchecks,\s*cards,?\s*or\s+bank transfers\b/gi, onlyPlural)
+            .replace(/\bcard,?\s*or\s+bank transfer\b/gi, only)
+            .replace(/\bbank transfer,\s*card,?\s*or\s+check\b/gi, only)
+            .replace(/\bbank transfer\s+or\s+card\b/gi, only);
+    }
+
+    function updateSavedTemplateWording() {
+        if (!currentUid || saving) return null;
+        var ops = [];
+        data.templates.forEach(function (tpl) {
+            var subject = checksOnlyWording(tpl.subject);
+            var body = checksOnlyWording(tpl.body);
+            if (subject === (tpl.subject || '') && body === (tpl.body || '')) return;
+            ops.push({
+                kind: 'template',
+                rec: Object.assign({}, tpl, { subject: subject, body: body, updatedAt: new Date().toISOString() })
+            });
+        });
+        if (!ops.length) return null;
+        return saveOps(ops, ops.length === 1 ? 'Updated a saved template to say checks only.' : 'Updated ' + ops.length + ' saved templates to say checks only.');
+    }
+
     var paymentInvoiceId = null;
     var quoteProposalId = null;
     var leadsCheckedOnce = false;
@@ -1331,7 +1362,6 @@
         $('nav-count-invoices').textContent = data.invoices.length;
         $('nav-count-tasks').textContent = data.tasks.filter(taskIsOpen).length;
         $('nav-count-leads').textContent = data.leads.filter(function (l) { return l.status === 'new'; }).length;
-        $('nav-count-time').textContent = data.time.length;
         $('nav-count-templates').textContent = effectiveTemplates().length;
         $('nav-count-notes').textContent = data.notes.length;
         $('nav-count-calls').textContent = data.calls.length;
@@ -1887,7 +1917,6 @@
         renderInvoices();
         renderTasks();
         renderLeads();
-        renderTime();
         renderTemplates();
         renderReports();
         renderNotes();
@@ -2861,12 +2890,6 @@
             html += selectField('category', 'Category', TEMPLATE_CATEGORIES, v.category || 'Custom');
             html += textField('subject', 'Subject line', v.subject, { max: 140, ph: 'Quick question about your website' });
             html += areaField('body', 'Message', v.body, { req: true, max: 6000, ph: 'Hi {{name}}, …' });
-        } else if (type === 'time') {
-            var hoursVal = v.hours != null ? v.hours : (v.seconds ? round2(Number(v.seconds) / 3600) : '');
-            html += textField('description', 'What did you work on?', v.description, { req: true, max: 140, ph: 'Home page design, revisions, launch checks…' });
-            html += selectField('clientId', 'Client', clientOptionList(), v.clientId || '');
-            html += textField('date', 'Date', v.date || todayStr(), { type: 'date' });
-            html += textField('hours', 'Hours', hoursVal, { type: 'number', min: 0.01, step: '0.01', req: true, ph: '1.5' });
         }
         return html;
     }
@@ -3068,28 +3091,6 @@
             rec.body = textVal(raw.body, 6000);
             rec.key = textVal(raw.key !== undefined && raw.key !== '' ? raw.key : (rec.key || ('custom-' + rec.id)), 60);
             rec.updatedAt = new Date().toISOString();
-        } else if (type === 'time') {
-            if (!raw.description || !textVal(raw.description).trim()) return { error: 'Describe what you worked on.' };
-            var seconds = Number(raw.seconds);
-            if ((raw.seconds === undefined || raw.seconds === '') && raw.hours !== undefined && raw.hours !== '') {
-                seconds = Math.round(Number(raw.hours) * 3600);
-            }
-            if (!isFinite(seconds) || seconds <= 0) return { error: 'Enter hours above 0.' };
-            if (raw.date && !isDateStr(raw.date)) return { error: 'Enter a valid date.' };
-            var startedAt = textVal(raw.startedAt, 40) || textVal(rec.startedAt, 40);
-            var endedAt = textVal(raw.endedAt, 40) || textVal(rec.endedAt, 40);
-            rec.description = textVal(raw.description, 140).trim();
-            rec.clientId = clientKnown(clients, raw.clientId) ? raw.clientId : '';
-            rec.date = isDateStr(raw.date) ? raw.date : (isDateStr(textVal(raw.startedAt).slice(0, 10)) ? textVal(raw.startedAt).slice(0, 10) : todayStr());
-            rec.seconds = Math.min(86400 * 31, Math.round(seconds));
-            if (!startedAt) startedAt = rec.date + 'T12:00:00.000Z';
-            rec.startedAt = startedAt;
-            if (!endedAt) {
-                var startMs = new Date(startedAt).getTime();
-                endedAt = new Date((isFinite(startMs) ? startMs : Date.now()) + rec.seconds * 1000).toISOString();
-            }
-            rec.endedAt = endedAt;
-            rec.updatedAt = new Date().toISOString();
         } else {
             return { error: 'Unknown record type.' };
         }
@@ -3188,7 +3189,6 @@
             var notes = data.notes.filter(function (n) { return n.clientId === id; }).length;
             var calls = data.calls.filter(function (c) { return c.clientId === id; }).length;
             var tasks = data.tasks.filter(function (t) { return t.clientId === id; }).length;
-            var times = data.time.filter(function (t) { return t.clientId === id; }).length;
             var parts = [];
             if (deals) parts.push(deals + (deals === 1 ? ' deal' : ' deals'));
             if (props) parts.push(props + (props === 1 ? ' proposal' : ' proposals'));
@@ -3196,7 +3196,6 @@
             if (notes) parts.push(notes + (notes === 1 ? ' note' : ' notes'));
             if (calls) parts.push(calls + (calls === 1 ? ' call' : ' calls'));
             if (tasks) parts.push(tasks + (tasks === 1 ? ' task' : ' tasks'));
-            if (times) parts.push(times + (times === 1 ? ' time entry' : ' time entries'));
             if (parts.length) text += ' This also removes its ' + parts.join(', ') + '.';
         }
         text += ' You cannot undo this.';
@@ -3219,7 +3218,7 @@
 
         var ids = [id];
         if (type === 'client') {
-            ['deals', 'proposals', 'invoices', 'notes', 'calls', 'tasks', 'time'].forEach(function (coll) {
+            ['deals', 'proposals', 'invoices', 'notes', 'calls', 'tasks'].forEach(function (coll) {
                 data[coll].forEach(function (rec) {
                     if (rec.clientId === id) ids.push(rec.id);
                 });
@@ -3237,7 +3236,6 @@
                 data.notes = data.notes.filter(function (n) { return n.clientId !== id; });
                 data.calls = data.calls.filter(function (c) { return c.clientId !== id; });
                 data.tasks = data.tasks.filter(function (t) { return t.clientId !== id; });
-                data.time = data.time.filter(function (t) { return t.clientId !== id; });
                 data.clients = data.clients.filter(function (c) { return c.id !== id; });
                 if (drawerClientId === id) closeDrawer();
             } else {
@@ -3715,9 +3713,6 @@
         });
         data.notes.forEach(function (n) {
             if (has(n.text)) add('note', n, clip(n.text, 60), labelFor(NOTE_TYPES, n.type, 'Note'));
-        });
-        data.time.forEach(function (t) {
-            if (has(t.description)) add('time', t, t.description, formatDuration(Number(t.seconds) || 0));
         });
         data.templates.forEach(function (t) {
             if (has([t.name, t.subject, t.body].join(' '))) add('template', t, t.name, t.category || 'Template');
@@ -4387,190 +4382,6 @@
         else toast('Could not create the CSV file.', true);
     }
 
-    /* ---------- time tracker ---------- */
-
-    var TIMER_KEY = 'ewsClientHubTimer';
-
-    function loadTimerState() {
-        try {
-            var raw = JSON.parse(localStorage.getItem(TIMER_KEY) || 'null');
-            if (raw && typeof raw === 'object' && raw.startedAt && raw.description) {
-                return { startedAt: Number(raw.startedAt) || Date.now(), clientId: String(raw.clientId || ''), description: String(raw.description).slice(0, 140) };
-            }
-        } catch (e) { /* ignore */ }
-        return null;
-    }
-
-    function saveTimerState(state) {
-        try {
-            if (state) localStorage.setItem(TIMER_KEY, JSON.stringify(state));
-            else localStorage.removeItem(TIMER_KEY);
-        } catch (e) { /* ignore */ }
-    }
-
-    function formatDuration(seconds) {
-        var total = Math.max(0, Math.round(Number(seconds) || 0));
-        var h = Math.floor(total / 3600);
-        var m = Math.floor((total % 3600) / 60);
-        if (h > 0) return h + 'h ' + m + 'm';
-        if (m > 0) return m + 'm';
-        return Math.max(0, total) + 's';
-    }
-
-    function formatTimerClock(ms) {
-        var total = Math.max(0, Math.floor(ms / 1000));
-        var h = Math.floor(total / 3600);
-        var m = Math.floor((total % 3600) / 60);
-        var s = total % 60;
-        return (h < 10 ? '0' : '') + h + ':' + (m < 10 ? '0' : '') + m + ':' + (s < 10 ? '0' : '') + s;
-    }
-
-    function updateTimerUi() {
-        var display = $('timer-display');
-        var startBtn = $('timer-start');
-        var stopBtn = $('timer-stop');
-        var clientSel = $('timer-client');
-        var desc = $('timer-description');
-        var running = !!timer;
-        if (display) display.textContent = running ? formatTimerClock(Date.now() - timer.startedAt) : '00:00:00';
-        if (startBtn) startBtn.hidden = running;
-        if (stopBtn) stopBtn.hidden = !running;
-        if (clientSel) {
-            clientSel.disabled = running;
-            if (running) clientSel.value = timer.clientId || '';
-        }
-        if (desc) {
-            desc.disabled = running;
-            if (running && !desc.value) desc.value = timer.description || '';
-        }
-    }
-
-    function tickTimer() {
-        if (!timer) return;
-        var display = $('timer-display');
-        if (display) display.textContent = formatTimerClock(Date.now() - timer.startedAt);
-    }
-
-    function setTimerStatus(message, tone) {
-        var el = $('timer-status');
-        if (!el) return;
-        el.textContent = message || '';
-        el.className = 'ch-form-status' + (tone === 'error' ? ' is-error' : tone === 'ok' ? ' is-ok' : '');
-    }
-
-    function startTimer() {
-        if (timer) return;
-        var clientSel = $('timer-client');
-        var desc = $('timer-description');
-        var text = desc ? desc.value.trim() : '';
-        if (!text) {
-            setTimerStatus('Describe what you are working on first.', 'error');
-            if (desc) desc.focus();
-            return;
-        }
-        timer = { startedAt: Date.now(), clientId: clientSel ? clientSel.value : '', description: text.slice(0, 140) };
-        saveTimerState(timer);
-        updateTimerUi();
-        setTimerStatus('Timer running.', 'ok');
-    }
-
-    async function stopTimer() {
-        if (!timer || saving) return;
-        var state = timer;
-        var endMs = Date.now();
-        var seconds = Math.max(1, Math.round((endMs - state.startedAt) / 1000));
-        var startDate = new Date(state.startedAt);
-        var date = dateStrFromDate(startDate);
-        var rec = {
-            id: makeId(),
-            createdAt: new Date().toISOString(),
-            updatedAt: new Date().toISOString(),
-            description: state.description,
-            clientId: state.clientId && clientById(state.clientId) ? state.clientId : '',
-            date: date,
-            seconds: seconds,
-            startedAt: new Date(state.startedAt).toISOString(),
-            endedAt: new Date(endMs).toISOString()
-        };
-        timer = null;
-        saveTimerState(null);
-        updateTimerUi();
-        saving = true;
-        setSyncChip('Saving…');
-        try {
-            await cloudPut('time', rec);
-            applyLocalRecord('time', rec);
-            renderAll();
-            finishSave(true);
-            setTimerStatus('Saved ' + formatDuration(seconds) + '.', 'ok');
-            toast('Time entry saved: ' + formatDuration(seconds) + '.');
-        } catch (err) {
-            console.error('Client Hub timer save failed:', err);
-            timer = state;
-            saveTimerState(state);
-            renderAll();
-            finishSave(false);
-            setTimerStatus(syncErrorMessage(err), 'error');
-        }
-    }
-
-    function renderTime() {
-        var list = $('time-list');
-        if (!list) return;
-        var sel = $('timer-client');
-        if (sel) {
-            var cur = timer ? (timer.clientId || '') : sel.value;
-            sel.innerHTML = '<option value="">No client</option>' + data.clients.slice().sort(sortByName).map(function (c) {
-                return '<option value="' + esc(c.id) + '">' + esc(c.name + (c.company ? ' — ' + c.company : '')) + '</option>';
-            }).join('');
-            sel.value = data.clients.some(function (c) { return c.id === cur; }) ? cur : '';
-        }
-        updateTimerUi();
-
-        var entries = data.time.slice().sort(function (a, b) {
-            return String(b.startedAt || b.date || b.createdAt || '').localeCompare(String(a.startedAt || a.date || a.createdAt || ''));
-        });
-        var totalSeconds = sum(entries.map(function (e) { return Number(e.seconds) || 0; }));
-        var paidRevenue = sum(data.invoices.map(invoicePaidAmount));
-        var rate = totalSeconds > 0 ? paidRevenue / (totalSeconds / 3600) : 0;
-
-        $('time-stats').innerHTML = [
-            { label: 'Tracked time', value: formatDuration(totalSeconds), sub: entries.length + (entries.length === 1 ? ' entry' : ' entries'), accent: false },
-            { label: 'Paid revenue', value: formatMoney(paidRevenue), sub: 'From all paid invoices', accent: true },
-            { label: 'Effective hourly', value: totalSeconds > 0 ? formatMoney(rate) : '—', sub: 'Paid revenue ÷ tracked time', accent: false }
-        ].map(function (s) {
-            return '<div class="ch-stat"><span class="ch-stat-label">' + esc(s.label) + '</span><span class="ch-stat-value' + (s.accent ? ' accent' : '') + '">' + esc(s.value) + '</span><span class="ch-stat-sub">' + esc(s.sub) + '</span></div>';
-        }).join('');
-
-        list.innerHTML = entries.map(function (t) {
-            var cname = clientLabel(t.clientId);
-            var bits = [];
-            if (cname) bits.push(cname);
-            if (isDateStr(t.date)) bits.push(formatDate(t.date));
-            return '<article class="ch-row">' +
-                '<div class="ch-row-main"><h3>' + esc(t.description) + '</h3>' +
-                '<p>' + esc(bits.join(' · ')) + '</p></div>' +
-                '<div class="ch-row-side">' +
-                '<span class="ch-amount">' + esc(formatDuration(t.seconds)) + '</span>' +
-                '<button type="button" class="ch-icon-btn" data-action="edit" data-type="time" data-id="' + esc(t.id) + '">Edit</button>' +
-                '<button type="button" class="ch-icon-btn danger" data-action="delete" data-type="time" data-id="' + esc(t.id) + '">Delete</button>' +
-                '</div></article>';
-        }).join('');
-        var empty = $('time-empty');
-        if (empty) empty.hidden = entries.length > 0;
-
-        var byClient = {};
-        entries.forEach(function (t) {
-            var key = clientLabel(t.clientId) || 'No client';
-            byClient[key] = (byClient[key] || 0) + (Number(t.seconds) || 0);
-        });
-        var rows = Object.keys(byClient).map(function (key) {
-            var hours = Math.round((byClient[key] / 3600) * 100) / 100;
-            return { label: key, value: hours, display: formatDuration(byClient[key]) };
-        });
-        setChart('chart-time', lineChartHtml('Hours by client', 'All tracked time', rows, rows.length > 0));
-    }
-
     /* ---------- reports ---------- */
 
     function reportRowsHtml(rows, valueFormatter) {
@@ -4857,10 +4668,6 @@
         if (taskFilter) taskFilter.addEventListener('change', renderTasks);
         var exportInv = $('export-invoices-btn');
         if (exportInv) exportInv.addEventListener('click', exportInvoicesCsv);
-        var timerStart = $('timer-start');
-        if (timerStart) timerStart.addEventListener('click', startTimer);
-        var timerStop = $('timer-stop');
-        if (timerStop) timerStop.addEventListener('click', stopTimer);
         var paymentForm = $('payment-form');
         if (paymentForm) paymentForm.addEventListener('submit', submitPayment);
         var paymentCancel = $('payment-cancel');
@@ -4898,10 +4705,6 @@
             if (event.key === 'Escape') hideSearchResults();
         });
 
-        setInterval(tickTimer, 1000);
-        var savedTimer = loadTimerState();
-        if (savedTimer) timer = savedTimer;
-        updateTimerUi();
     }
 
     /* ---------- backup ---------- */
@@ -4935,7 +4738,7 @@
             askConfirm({
                 eyebrow: 'IMPORT BACKUP',
                 title: 'Replace saved records?',
-                text: 'This replaces all saved records in your account (clients, deals, proposals, invoices, calls, notes, tasks, leads, templates, and time entries) with the backup file. You cannot undo this.',
+                text: 'This replaces all saved records in your account (clients, deals, proposals, invoices, calls, notes, tasks, leads, and templates) with the backup file. You cannot undo this.',
                 okLabel: 'Import backup',
                 danger: false,
                 onOk: function () {
@@ -4948,6 +4751,7 @@
                         renderAll();
                         finishSave(true);
                         toast('Backup imported.');
+                        updateSavedTemplateWording();
                         runRevenueSync(true);
                     }).catch(function (err) {
                         console.error('Client Hub import failed:', err);
@@ -5187,6 +4991,7 @@
             setSyncChip('');
             showView(appView);
             resumeOutlookReturn();
+            await updateSavedTemplateWording();
             runRevenueSync(true);
             if (!leadsCheckedOnce) {
                 leadsCheckedOnce = true;

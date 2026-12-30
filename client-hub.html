@@ -18,7 +18,7 @@
 
     <link rel="stylesheet" href="style.css?v=4">
     <link rel="stylesheet" href="client-hub.css?v=15">
-    <link rel="stylesheet" href="client-hub-v2.css?v=1">
+    <link rel="stylesheet" href="client-hub-v2.css?v=2">
 </head>
 
 <body>
@@ -130,7 +130,6 @@
                         <option value="lead">Lead</option>
                         <option value="call">Call</option>
                         <option value="note">Note</option>
-                        <option value="time">Time entry</option>
                         <option value="template">Message template</option>
                     </select>
                     <button type="button" class="ch-btn ch-btn-primary" id="quick-add-btn">Add</button>
@@ -148,7 +147,6 @@
                     <button type="button" class="ch-nav-btn" data-view="tasks"><span>Tasks</span><span class="ch-nav-count" id="nav-count-tasks">0</span></button>
                     <button type="button" class="ch-nav-btn" data-view="leads"><span>Leads</span><span class="ch-nav-count" id="nav-count-leads">0</span></button>
                     <button type="button" class="ch-nav-btn" data-view="calls"><span>Calls</span><span class="ch-nav-count" id="nav-count-calls">0</span></button>
-                    <button type="button" class="ch-nav-btn" data-view="time"><span>Time</span><span class="ch-nav-count" id="nav-count-time">0</span></button>
                     <button type="button" class="ch-nav-btn" data-view="templates"><span>Templates</span><span class="ch-nav-count" id="nav-count-templates">0</span></button>
                     <button type="button" class="ch-nav-btn" data-view="reports"><span>Reports</span></button>
                     <button type="button" class="ch-nav-btn" data-view="notes"><span>Notes</span><span class="ch-nav-count" id="nav-count-notes">0</span></button>
@@ -338,42 +336,6 @@
                         <p class="ch-empty" id="call-empty" hidden>No calls yet. Use “+ Log call” to add one.</p>
                     </section>
 
-                    <!-- TIME -->
-                    <section class="ch-view" data-view="time" aria-labelledby="time-title" hidden>
-                        <div class="ch-view-head">
-                            <div>
-                                <h2 id="time-title">Time</h2>
-                                <p>Track time per client and see your real hourly rate.</p>
-                            </div>
-                            <button type="button" class="ch-btn" data-action="add" data-type="time">+ Manual entry</button>
-                        </div>
-
-                        <div class="ch-stats" id="time-stats"></div>
-
-                        <div class="ch-timer-card">
-                            <div class="ch-timer-fields">
-                                <div class="ch-field">
-                                    <label for="timer-client">Client</label>
-                                    <select id="timer-client" class="ch-select"></select>
-                                </div>
-                                <div class="ch-field ch-field-wide">
-                                    <label for="timer-description">What are you working on?</label>
-                                    <input type="text" id="timer-description" maxlength="140" placeholder="Home page design, revisions, launch checks…" autocomplete="off">
-                                </div>
-                            </div>
-                            <div class="ch-timer-actions">
-                                <span class="ch-timer-display" id="timer-display" aria-live="off">00:00:00</span>
-                                <button type="button" class="ch-btn ch-btn-primary" id="timer-start">Start timer</button>
-                                <button type="button" class="ch-btn ch-btn-primary" id="timer-stop" hidden>Stop and save</button>
-                            </div>
-                            <p class="ch-form-status" id="timer-status" role="status" aria-live="polite"></p>
-                        </div>
-
-                        <div class="ch-chart" id="chart-time"></div>
-                        <div class="ch-list" id="time-list"></div>
-                        <p class="ch-empty" id="time-empty" hidden>No time entries yet. Start the timer or add a manual entry.</p>
-                    </section>
-
                     <!-- TEMPLATES -->
                     <section class="ch-view" data-view="templates" aria-labelledby="templates-title" hidden>
                         <div class="ch-view-head">
@@ -549,7 +511,7 @@
 
     <div class="ch-toast" id="toast" role="status" aria-live="polite"></div>
 
-    <script src="client-hub.js?v=30"></script>
+    <script src="client-hub.js?v=31"></script>
 
 </body>
 </html>

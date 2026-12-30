@@ -375,62 +375,6 @@
     gap: 8px;
 }
 
-/* ---------- time tracker ---------- */
-
-.ch-timer-card {
-    margin: 18px 0;
-    padding: 18px;
-    border: 1px solid var(--line);
-    border-radius: 16px;
-    background: var(--card);
-    box-shadow: var(--shadow-soft);
-}
-
-.ch-timer-fields {
-    display: grid;
-    grid-template-columns: minmax(160px, 240px) minmax(0, 1fr);
-    gap: 12px;
-    align-items: end;
-}
-
-.ch-timer-fields .ch-field input,
-.ch-timer-fields .ch-field select {
-    width: 100%;
-    padding: 10px 12px;
-    border: 1px solid rgba(16, 36, 27, 0.2);
-    border-radius: 8px;
-    background: var(--card-strong);
-    color: var(--ink);
-    font-family: var(--font-body);
-    font-size: 13px;
-    font-weight: 500;
-}
-
-.ch-timer-fields .ch-field input:focus,
-.ch-timer-fields .ch-field select:focus {
-    outline: none;
-    border-color: var(--green);
-    box-shadow: 0 0 0 3px rgba(14, 138, 98, 0.12);
-}
-
-.ch-timer-actions {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 10px;
-    margin-top: 14px;
-}
-
-.ch-timer-display {
-    margin-right: auto;
-    color: var(--green-deep);
-    font-family: var(--font-display);
-    font-size: 28px;
-    font-weight: 600;
-    font-variant-numeric: tabular-nums;
-    letter-spacing: -0.02em;
-}
-
 /* ---------- templates ---------- */
 
 .ch-template-grid {
@@ -762,14 +706,8 @@
         padding-left: 32px;
     }
 
-    .ch-portal-form,
-    .ch-timer-fields {
+    .ch-portal-form {
         grid-template-columns: 1fr;
-    }
-
-    .ch-timer-display {
-        width: 100%;
-        margin-right: 0;
     }
 
     .ch-inline-form {
@@ -786,9 +724,7 @@
     .ch-inline-form input,
     .ch-note-form input,
     .ch-portal-form .ch-field input,
-    .ch-portal-form .ch-field select,
-    .ch-timer-fields .ch-field input,
-    .ch-timer-fields .ch-field select {
+    .ch-portal-form .ch-field select {
         font-size: 16px;
     }
 
